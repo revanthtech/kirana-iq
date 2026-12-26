@@ -5,6 +5,7 @@ import ProductsPage from '../pages/ProductsPage.jsx';
 import SuppliersPage from '../pages/SuppliersPage.jsx';
 import InventoryPage from '../pages/InventoryPage.jsx';
 import PurchasesPage from '../pages/PurchasesPage.jsx';
+import BillingPage from '../pages/BillingPage.jsx';
 import ModulePlaceholderPage from '../pages/ModulePlaceholderPage.jsx';
 import LoginPage from '../pages/auth/LoginPage.jsx';
 import RegisterPage from '../pages/auth/RegisterPage.jsx';
@@ -86,6 +87,7 @@ export default function AppRoutes() {
         <Route path="/suppliers" element={<SuppliersPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/purchases" element={<PurchasesPage />} />
+        <Route path="/billing" element={<BillingPage />} />
         {placeholderItems.map((item) => (
           <Route
             key={item.key}

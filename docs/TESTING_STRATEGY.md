@@ -67,3 +67,8 @@ Run all suites together with `npm.cmd --prefix server run test` (`29/29` tests a
 Total across all 6 suites (`npm.cmd --prefix server run test`): **`41/41 PASS`**:
 - `server/test/purchases.test.js` (6 tests) — unauth `401`, cashier read-only `403`, atomic multi-item purchase receiving (decimal qty + server-calculated `totalCostPaise`), full transaction rollback on invalid/archived line items, perishable `expiryDate` requirement, search/filter, and cross-store isolation.
 - `server/test/inventory.test.js` (6 tests) — unauth `401`, cashier read-only `403`, opening stock with decimal qty & movement ledger row, strict exclusion of expired batches from `sellableQty`, `damage_writeoff`/`expiry_writeoff`/`manual_adjustment` + negative/over-initial/missing-reason rejections + adjusting archived-product batches, concurrent adjustment safety with zero ledger drift (`SUM(quantity_delta) == remaining_qty`), movement filtering, and cross-store isolation.
+
+## 7. Phase 5 Billing / POS & FEFO Test Suite
+
+Total across all 7 suites (`npm.cmd --prefix server run test`): **`47/47 PASS`**:
+- `server/test/sales.test.js` (6 tests) — unauth `401`, cashier POS catalog barcode lookup excluding expired stock, single-product FEFO split across multiple batches (ignoring expired batches and spoofed client prices), multi-product decimal sale with unique bill numbers and discount math, invalid payment / archived product / insufficient stock full atomic rollback, concurrent 4×3-unit checkout oversell protection against 5-unit batch with zero ledger drift, and sales history search/detail cross-store isolation.

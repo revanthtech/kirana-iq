@@ -308,3 +308,8 @@ Tracks what the shopkeeper actually did in response to an alert (enabling accoun
   - `idx_stock_movements_store_created_at` on `stock_movements(store_id, created_at DESC)`
   - `idx_stock_movements_product_created_at` on `stock_movements(product_id, created_at DESC)`
 - **Operational invariant note:** Because `batches` enforces `CHECK (remaining_qty >= 0 AND remaining_qty <= initial_qty)`, positive `manual_adjustment` updates on an existing batch cannot raise `remaining_qty` above `initial_qty`; net-new stock must be recorded via **Purchase Receipt** or **Opening Stock** (creating a new batch + movement row). Concurrent updates use an optimistic compare-and-swap predicate (`ABS(remaining_qty - expected) < 0.00001`) inside a write transaction.
+
+## 8. Phase 5 — POS / Sales Schema Reuse
+
+- **No migration `004` required:** Existing `sales`, `sale_items`, `stock_movements`, `UNIQUE (store_id, bill_number)`, `idx_sales_store_sold_at`, `idx_sale_items_sale`, and `idx_sale_items_batch` from `001_initial_schema.sql` fully support FEFO POS billing and sales history.
+- Checkout UI supports `cash`, `upi`, and `card` (schema retains `credit` for future credit/udhar workflows).

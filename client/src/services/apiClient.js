@@ -172,3 +172,20 @@ export function adjustBatchStock(batchId, payload) {
 export function fetchStockMovements(params = {}) {
   return apiRequest(`/inventory/movements${buildQueryString(params)}`);
 }
+
+// Billing / POS & Sales
+export function fetchPosCatalog(params = {}) {
+  return apiRequest(`/sales/catalog${buildQueryString(params)}`);
+}
+
+export function checkoutSale(payload) {
+  return apiRequest('/sales', { method: 'POST', body: payload });
+}
+
+export function fetchSales(params = {}) {
+  return apiRequest(`/sales${buildQueryString(params)}`);
+}
+
+export function fetchSaleById(id) {
+  return apiRequest(`/sales/${encodeURIComponent(id)}`);
+}

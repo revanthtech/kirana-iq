@@ -60,7 +60,7 @@ export const NAV_ITEMS = [
     to: '/billing',
     icon: ReceiptText,
     section: 'Operations',
-    implemented: false,
+    implemented: true,
     plannedPhase: 'Phase 5',
     description: 'Fast counter billing connected to atomic FEFO (First-Expired, First-Out) batch deduction.',
     plannedFeatures: [

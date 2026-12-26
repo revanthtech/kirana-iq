@@ -4,6 +4,24 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 5: Billing / Point of Sale (POS) & FEFO Stock Deduction
+
+**Goal:** Build a responsive supermarket POS checkout and sales history module with strict atomic FEFO (First Expiry, First Out) batch deduction, concurrent oversell protection, server-authoritative pricing/totals, keyboard-wedge USB barcode scanner support, and printable customer receipts — without starting analytics charts, expiry forecasting, stockouts, alerts, or Gemini AI.
+
+**Key changes:**
+- **Database:** Reused existing `sales`, `sale_items`, and `stock_movements` schema from `001_initial_schema.sql`; no migration `004` required (`001`, `002`, `003` untouched).
+- **Backend (`/api/sales`):** Created `saleRepository.js` (`findEligibleFefoBatches`, `listPosCatalog`, `insertSale`, `insertSaleItem`, `listSales`, `findSaleById`, `findSaleItemsBySaleId`), `saleValidator.js` (merges duplicate product IDs, restricts checkout payment methods to `cash`/`upi`/`card`), `saleService.js` (atomic write transaction, DB-authoritative pricing, FEFO splitting, optimistic CAS preventing overselling, unique `BILL-YYYYMMDD-<6HEX>` numbers), `saleController.js`, `saleRoutes.js`; mounted `/sales` in `routes/index.js`.
+- **Frontend (`client/src/`):** Added `@media print` receipt CSS in `index.css`; extended `apiClient.js`; created `CartPanel.jsx`, `CheckoutModal.jsx`, `ReceiptModal.jsx`, `SalesHistoryTab.jsx`, `BillingPage.jsx`; wired `/billing` in `AppRoutes.jsx` and set `implemented: true` in `navigation.js`.
+- **Tests:** Added `server/test/sales.test.js` (6 comprehensive tests covering catalog barcode lookup + expired exclusion, single-product FEFO split + spoofed price ignoring, multi-product decimal sale + unique bill numbers, insufficient stock/archived/invalid payment rollback, concurrent 4×3-unit checkout oversell protection against 5-unit batch + full ledger reconciliation, and sales history + cross-store isolation).
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 0 | Skipped: 3`).
+- `npm.cmd --prefix server run test`: **PASS** (`47/47`, `0` failed, `7554.2301ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `1671 modules`, `index-CyebvWeZ.css 34.84 kB`, `index-C8GbNKFS.js 434.68 kB`, `11.02s`).
+- Live `GET /api/health` → **HTTP 200** (`databaseStatus: "connected"`, `databaseMode: "local"`); unauth `/api/sales` & `/api/sales/catalog` → **HTTP 401**.
+
+---
+
 ## 2026-12-26 — Phase 4: Batch Inventory, Purchases & Stock Audit Ledger
 
 **Goal:** Implement atomic multi-item purchase receiving, batch-level inventory summaries separating sellable vs. expired stock, opening stock, concurrent-safe batch adjustments/write-offs, and a paginated read-only `stock_movements` audit ledger — without starting Billing/POS, expiry forecasting, alerts, charts, barcode scanning, or AI.

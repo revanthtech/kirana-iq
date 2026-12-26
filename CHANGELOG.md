@@ -6,7 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 5: Billing (POS) & transactional FEFO batch deduction.
+- Phase 6: Stockouts (`stockout_events`), sales velocity, expiry risk scoring, reorder recommendations, and alerts.
+
+## [0.6.0] - 2026-12-26
+
+### Added (Phase 5 — Billing / Point of Sale & FEFO Deduction)
+- **Sales & POS API (`/api/sales`):** `GET /catalog` (live non-expired `sellableQty` + exact barcode/SKU sorting), `POST /` (atomic FEFO checkout splitting across batches, DB-authoritative pricing, optimistic CAS oversell protection, unique `BILL-YYYYMMDD-<6HEX>` numbers, `sale_deduction` movements), `GET /` (paginated history with search/date/payment filters), `GET /:id` (detail + batch allocations). Accessible to `owner`, `manager`, and `cashier` within their store.
+- **POS & Sales History UI:** `BillingPage` (keyboard-wedge USB barcode scanner ready), `CartPanel`, `CheckoutModal` (cash/UPI/card + change helper), `ReceiptModal` (`@media print` styles), and `SalesHistoryTab`.
+- **Tests:** Added `server/test/sales.test.js` (6 tests) — total **`47/47 PASS`**.
+- **Schema:** Reused existing Phase 2 tables without adding a migration (`001`–`003` untouched).
 
 ## [0.5.0] - 2026-12-26
 

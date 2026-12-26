@@ -66,12 +66,17 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 
 ---
 
-## Phase 5 — Billing (POS) & FEFO Deduction (`Pending`)
+## Phase 5 — Billing (POS) & FEFO Deduction (`Complete`)
 
-- [ ] Implement transactional FEFO batch selection & deduction service
-- [ ] Link every `sale_items` row to the exact `batch_id` deducted (splitting across batches when needed)
-- [ ] Enforce atomic rollback / zero negative inventory & server-computed totals
-- [ ] Build responsive laptop/tablet POS billing screen, bill history, and receipt view
+- [x] Reuse existing `sales`, `sale_items`, and `stock_movements` schema (no migration `004` needed)
+- [x] Create `saleRepository.js`, `saleValidator.js`, `saleService.js`, `saleController.js`, `saleRoutes.js`
+- [x] Enforce strict FEFO allocation across active, non-expired batches with optimistic CAS oversell protection
+- [x] Enforce DB-authoritative prices/totals, duplicate-line merging, integer-paise discounts, and unique `BILL-YYYYMMDD-<6HEX>` numbers
+- [x] Build responsive `BillingPage.jsx` (`POS Checkout` + `Sales History` tabs), keyboard-wedge USB scanner support, `CartPanel`, `CheckoutModal`, `ReceiptModal` (`@media print`), and `SalesHistoryTab`
+- [x] Add `server/test/sales.test.js` (6 tests) — total **`47/47 PASS`**
+- [x] Verify `db:migrate`, full backend test suite, `client/` Vite build, and live `/api/health`
+- [x] Update all project docs & memory files
+- [ ] Manual browser check of POS checkout, scanner Enter-key flow, and print receipt preview
 
 ## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Pending`)
 

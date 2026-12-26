@@ -1,6 +1,6 @@
 # KiranaIQ — Feature Roadmap
 
-> **Current status:** Phase 4 (Batch Inventory, Purchases & Stock Audit Ledger) **Complete**. Phases 5–8 below are pending.
+> **Current status:** Phase 5 (Billing / POS & FEFO Deduction) **Complete**. Phases 6–8 below are pending.
 
 ## Phase 0 — Project Foundation (`Complete`)
 - Monorepo scaffold (`client/`, `server/`, `docs/`), root scripts, `.env.example`, `.gitignore`.
@@ -28,11 +28,11 @@
 - Product-level inventory summary separating sellable vs. expired stock, expandable batch breakdowns, opening stock, and concurrent-safe batch adjustments/write-offs with mandatory reasons.
 - Paginated, filterable read-only `stock_movements` audit ledger + React `PurchasesPage` and `InventoryPage`.
 
-## Phase 5 — Billing (POS) & FEFO Deduction (`Pending`)
-- Fast, responsive billing screen for laptop/tablet.
-- Multi-product cart with server-validated discounts and integer-paise totals.
-- Transactional FEFO (First-Expired, First-Out) batch deduction creating linked `sale_items` and `stock_movements`.
-- Bill history and basic receipt view.
+## Phase 5 — Billing (POS) & FEFO Deduction (`Complete`)
+- Fast, responsive billing screen for laptop/tablet with keyboard-wedge USB barcode scanner input.
+- Multi-product cart with DB-authoritative pricing, integer-paise discounts, and cash/UPI/card checkout.
+- Transactional FEFO (First-Expired, First-Out) batch deduction with optimistic CAS oversell protection, unique `BILL-YYYYMMDD-<6HEX>` numbers, linked `sale_items`, and `sale_deduction` `stock_movements`.
+- Paginated sales history and printable customer receipts (`@media print`).
 
 ## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Pending`)
 - Quick stockout/missed-demand logging (`stockout_events`) distinct from sales.
