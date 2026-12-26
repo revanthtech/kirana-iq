@@ -4,7 +4,7 @@
 
 ## Status
 
-**Current Phase:** Phase 6 — Stockouts, Alerts & Intelligence Engine (**Complete**)
+**Current Phase:** Phase 7 — Business Analytics, Trends & Camera Barcode Scanning (**Complete**)
 
 Implemented so far:
 - Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files.
@@ -12,10 +12,11 @@ Implemented so far:
 - Real cookie-based authentication (`/api/auth/register`, `/login`, `/logout`, `/me`) with async `scrypt`, SHA-256-hashed revocable sessions, exact Origin CSRF guard, bounded rate limiting, and role/store isolation.
 - Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and archive/restore APIs + React UI.
 - Atomic multi-item purchase receiving (`/api/purchases`), batch-level inventory summaries separating sellable vs. expired stock, opening stock, concurrent-safe adjustments/write-offs, and read-only `stock_movements` audit ledger (`/api/inventory`).
-- Working POS checkout & sales history (`/api/sales`, `/billing`) with keyboard-wedge USB barcode scanner input, strict FEFO batch deduction, oversell protection, cash/UPI/card payment, and printable customer receipts.
-- Missed-demand logging (`/api/stockouts`), deterministic intelligence engine (`/api/intelligence`) with **Capital-at-Risk & cost-floor discount guidance**, and persistent alerts/actions (`/api/alerts`, `/alerts`, `/expiry-intelligence`).
+- Working POS checkout & sales history (`/api/sales`, `/billing`) with **both USB keyboard-wedge and browser camera barcode scanning** (`BarcodeDetector` + lazy `@zxing/browser`), strict FEFO batch deduction, oversell protection, cash/UPI/card payment, and printable customer receipts.
+- Missed-demand logging (`/api/stockouts`), hardened Phase 6.1 deterministic intelligence engine (`/api/intelligence`) with cumulative FEFO expiry forecasting, **Capital-at-Risk & cost-floor discount guidance**, and persistent role-guarded alerts/actions (`/api/alerts`, `/alerts`, `/expiry-intelligence`).
+- Full **Business Analytics & Trends** (`/api/analytics`, `/sales-analytics`, live Dashboard) powered by Recharts v3 with exact batch-level COGS, Hamilton proportional bill-discount allocation, product drill-downs, inventory/supplier/stockout analytics, and store-timezone date filtering.
 
-Recharts analytics dashboards, camera barcode scanning, Gemini AI integration, and Render deployment are **not** implemented yet.
+Gemini AI integration and Render + Turso deployment are **not** implemented yet (Phase 8).
 
 ## Technology Stack
 

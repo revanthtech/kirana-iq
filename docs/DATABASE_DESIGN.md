@@ -313,3 +313,8 @@ Tracks what the shopkeeper actually did in response to an alert (enabling accoun
 
 - **No migration `004` required:** Existing `sales`, `sale_items`, `stock_movements`, `UNIQUE (store_id, bill_number)`, `idx_sales_store_sold_at`, `idx_sale_items_sale`, and `idx_sale_items_batch` from `001_initial_schema.sql` fully support FEFO POS billing and sales history.
 - Checkout UI supports `cash`, `upi`, and `card` (schema retains `credit` for future credit/udhar workflows).
+
+## 9. Phases 6, 6.1 & 7 — Intelligence & Analytics Schema Reuse
+
+- **No new migrations required (`001`–`003` preserved unmodified):** Existing `stockout_events`, `alerts`, `alert_actions`, `sales`, `sale_items`, `batches`, `purchases`, `purchase_items`, and `stock_movements` tables and indexes fully support Phase 6/6.1 intelligence and Phase 7 analytics.
+- **Exact COGS & discount allocation:** Analytics joins `sale_items.batch_id → batches.unit_cost_paise` for batch-level COGS, reads `sales` and `purchases` headers separately from line items to prevent join multiplication, and allocates bill-level `sales.discount_paise` proportionally via the Largest-Remainder (Hamilton) method in integer paise.

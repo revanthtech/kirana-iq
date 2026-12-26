@@ -1,6 +1,6 @@
 # KiranaIQ — Feature Roadmap
 
-> **Current status:** Phase 6.1 (Intelligence Engine Accuracy, Security & Reliability) **Complete**. Phases 7–8 below are pending.
+> **Current status:** Phase 7 (Business Analytics, Trends & Camera Barcode Scanning) **Complete**. Phase 8 below is pending.
 
 ## Phase 0 — Project Foundation (`Complete`)
 - Monorepo scaffold (`client/`, `server/`, `docs/`), root scripts, `.env.example`, `.gitignore`.
@@ -40,10 +40,11 @@
 - **Signature enhancement:** *Capital-at-Risk Action Quantification & Cost-Floor Discount Guidance* — ranks expiry risks by estimated ₹ purchase cost at risk and shows maximum loss-free discount %.
 - Persistent idempotent `alerts` and `alert_actions` workflow + React `AlertsPage` and `ExpiryIntelligencePage`.
 
-## Phase 7 — Dashboards, Trends & Barcode Scanning (`Pending`)
-- Executive dashboard with real semantic status indicators (upgrade Recharts v2 → v3).
-- Recharts visualizations: sales trends, category breakdown, expiry exposure, and stockout frequency.
-- Browser camera-based barcode scanning for product lookup, receiving, and billing.
+## Phase 7 — Dashboards, Trends & Barcode Scanning (`Complete`)
+- Upgraded Recharts to `v3` and added lazy-loaded `@zxing/browser` fallback for camera barcode scanning.
+- Full `/api/analytics` backend (`overview`, `products`, `products/:productId`, `operations`) with batch-level COGS, Hamilton proportional discount allocation, store-timezone trends, inventory/supplier/stockout analytics, and zero join multiplication.
+- Responsive `SalesAnalyticsPage`, `ProductDrilldownModal`, and live `DashboardPage`.
+- `CameraBarcodeScannerModal` integrated into `BillingPage` (POS) and `ProductsPage` (catalog lookup).
 
 ## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Pending`)
 - Natural-language explanations and daily briefings powered by Gemini API grounded strictly in `metrics_snapshot_json`.

@@ -121,7 +121,7 @@ export const NAV_ITEMS = [
     to: '/sales-analytics',
     icon: TrendingUp,
     section: 'Intelligence',
-    implemented: false,
+    implemented: true,
     plannedPhase: 'Phase 7',
     description: 'Understand fast-moving, slow-moving, and missed-demand trends across your store.',
     plannedFeatures: [

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   Plus,
   Search,
+  Camera,
   Package,
   Edit2,
   Archive,
@@ -14,6 +15,7 @@ import EmptyState from '../components/ui/EmptyState.jsx';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
 import { LoadingState, ErrorBanner } from '../components/ui/Feedback.jsx';
 import ProductFormModal from '../components/products/ProductFormModal.jsx';
+import CameraBarcodeScannerModal from '../components/billing/CameraBarcodeScannerModal.jsx';
 import {
   fetchProducts,
   fetchSuppliers,
@@ -47,6 +49,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modal, setModal] = useState({ open: false, mode: 'create', product: null });
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [actionBusyId, setActionBusyId] = useState(null);
 
   const loadProducts = useCallback(async () => {
@@ -152,15 +155,26 @@ export default function ProductsPage() {
       {/* Filters */}
       <Card bodyClassName="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative lg:col-span-2">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search name, SKU, barcode, or brand..."
-              className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-            />
+          <div className="flex gap-2 lg:col-span-2">
+            <div className="relative flex-1">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search name, SKU, barcode, or brand..."
+                className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setCameraOpen(true)}
+              title="Scan barcode with camera"
+              aria-label="Scan barcode with camera"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
           </div>
 
           <select
@@ -401,6 +415,31 @@ export default function ProductsPage() {
         suppliers={activeSuppliers}
         onClose={() => setModal({ open: false, mode: 'create', product: null })}
         onSubmit={handleSaveProduct}
+      />
+
+      <CameraBarcodeScannerModal
+        open={cameraOpen}
+        title="Scan Barcode to Search Catalog"
+        subtitle="Find an existing product by barcode or SKU."
+        keepOpenOnScan={false}
+        onClose={() => setCameraOpen(false)}
+        onScanCode={async (code) => {
+          const data = await fetchProducts({ search: code, status: 'all', limit: 10 });
+          const match = (data.items || []).find(
+            (p) =>
+              (p.barcode && p.barcode.toLowerCase() === code.toLowerCase()) ||
+              p.sku.toLowerCase() === code.toLowerCase()
+          );
+          if (!match) {
+            return {
+              ok: false,
+              message: `No registered product found for barcode "${code}".`,
+            };
+          }
+          setSearchInput(code);
+          setFilters((prev) => ({ ...prev, search: code, status: 'all', page: 1 }));
+          return { ok: true, message: `Found "${match.name}" (${match.sku}).` };
+        }}
       />
     </div>
   );

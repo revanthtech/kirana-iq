@@ -6,7 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 7: Recharts executive dashboards, sales trend visualizations, and camera barcode scanning.
+- Phase 8: Gemini AI grounded explanations, route-level bundle splitting, security hardening, and Render + Turso deployment.
+
+## [0.8.0] - 2026-12-26
+
+### Added (Phase 7 — Business Analytics, Trends & Camera Barcode Scanning)
+- **Analytics API (`/api/analytics`):** Added `overview`, `products`, `products/:productId`, and `operations` endpoints with store-timezone (`Asia/Kolkata`) date ranges (`7d`/`30d`/`90d`/`custom`), previous-period comparisons, strict `400` validation, and zero join multiplication.
+- **Exact Batch Profitability:** Added Largest-Remainder (Hamilton) proportional bill-level discount allocation in integer paise and real batch-level COGS (`sale_items.batch_id → batches.unit_cost_paise`), honestly labelled as gross profit before tax/opex with cost-completeness warnings.
+- **Recharts v3 Analytics UI & Live Dashboard:** Upgraded `recharts` to `v3`; built `SalesAnalyticsPage` (KPIs, daily/weekly/monthly trend charts, category bar/donut, product rankings, inventory/supplier/stockout analytics), `ProductDrilldownModal`, and connected `DashboardPage` to live 30-day metrics.
+- **Camera Barcode Scanning:** Added `CameraBarcodeScannerModal` (on-demand permission, native `BarcodeDetector` + lazy `@zxing/browser` fallback, camera switching, duplicate cooldown, manual entry fallback, stream cleanup) integrated into `BillingPage` (POS, preserving USB scanner) and `ProductsPage` (catalog lookup).
+- **Tests:** Added `server/test/analytics.test.js` (6 tests) — total **`62/62 PASS`**.
 
 ## [0.7.1] - 2026-12-26
 

@@ -4,6 +4,31 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 7: Business Analytics, Trends & Camera Barcode Scanning
+
+**Goal:** Deliver real database-backed business analytics (overview KPIs, sales trends, product/category rankings & drill-downs, exact batch-cost gross profitability, inventory/supplier/stockout analytics), upgrade Recharts to v3, connect the main Dashboard, and add browser camera barcode scanning integrated with POS and Products — preserving all Phase 0–6.1 invariants and migrations (`001`–`003` untouched).
+
+**Key changes:**
+- **Frontend packages:** Upgraded `recharts` to `v3` and installed `@zxing/browser` (dynamic lazy-loaded fallback when native `BarcodeDetector` is unavailable). Zero vulnerabilities reported.
+- **Backend (`/api/analytics`):**
+  - `analyticsValidator.js` (strict `400` validation for `7d`/`30d`/`90d`/`custom`, max 366d span, `dateFrom <= dateTo`, `granularity`).
+  - `analyticsRepository.js` (fixed `fetchInventoryValuationSummary` placeholder arg count during review; fetches sale headers separately from lines and purchase headers separately from items to prevent join multiplication; fetches full bill lines before category filtering so discounts allocate across whole bills).
+  - `analyticsService.js` (`allocateBillDiscountsHamilton`, `toStoreLocalDate`, `aggregatePeriodAnalytics`, `getAnalyticsOverview`, `getProductAndCategoryAnalytics`, `getProductDrilldown`, `getOperationsAnalytics`). Reuses Phase 6.1 `computeStoreIntelligence` for Capital-at-Risk, overstock, and reorder counts. Explicitly separates confirmed missed demand from unquantified shelf-empty observations and low-confidence heuristic estimates.
+  - `analyticsController.js`, `analyticsRoutes.js`, mounted at `/api/analytics` behind `requireAuth`.
+- **Frontend (`client/src/`):**
+  - Created `SalesAnalyticsPage.jsx` (3 tabs, interactive Recharts v3 charts, honest gross-profit disclosure & cost-completeness banner), `ProductDrilldownModal.jsx`, and `CameraBarcodeScannerModal.jsx`.
+  - Connected `DashboardPage.jsx` to live 30-day API metrics with honest empty states.
+  - Integrated `CameraBarcodeScannerModal` into `BillingPage.jsx` (preserving USB keyboard-wedge Enter scanning) and `ProductsPage.jsx` (catalog barcode search).
+- **Tests:** Added `server/test/analytics.test.js` (6 deterministic tests covering Hamilton rounding, IST day boundary rollover, exact FEFO multi-cost batch COGS, category-filtered proportional discount, drill-down, expired/quarantined exclusion, PO join-multiplication check, stockout separation, empty store, validation, isolation, and barcode lookup).
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 0 | Skipped: 3`).
+- `npm.cmd --prefix server run test`: **PASS** (`62/62`, `0` failed, 9 suites, `7674.4618ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `2526 modules`, `esm-VhSIMpCo.js 458.40 kB`, `index-sBKa23Wd.js 1,037.65 kB`, `index-1Z7oWzXt.css 40.10 kB`, `14.21s`).
+- Live `GET /api/health` → **HTTP 200** (`databaseStatus: "connected"`, `databaseMode: "local"`); unauth `/api/analytics/overview`, `/operations`, `/products` → **HTTP 401**.
+
+---
+
 ## 2026-12-26 — Phase 6.1: Intelligence Engine Accuracy, Security & Reliability
 
 **Goal:** Resolve all P1, P2, and P3 findings from the independent Phase 6 quality audit without altering applied migrations (`001`–`003`) or starting Phase 7.

@@ -104,11 +104,17 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Expand `server/test/intelligence.test.js` to 9 tests — total **`56/56 PASS`**, client build **`PASS`**, live `/api/health` **`200`**
 - [ ] Manual browser check of searchable stockout picker, expandable history drawer, and archived/low-history badges
 
-## Phase 7 — Dashboards, Trends & Barcode Scanning (`Pending`)
+## Phase 7 — Business Analytics, Trends & Camera Barcode Scanning (`Complete`)
 
-- [ ] Upgrade `recharts` from `2.15.x` to `v3`
-- [ ] Build executive dashboard with real semantic status indicators and Recharts visualizations
-- [ ] Add browser camera-based barcode scanning for lookup, receiving, and billing
+- [x] Upgrade `recharts` to `v3` and install `@zxing/browser` fallback (0 vulnerabilities)
+- [x] Build `/api/analytics` (`overview`, `products`, `products/:productId`, `operations`) with store-scoped SQL & zero join multiplication
+- [x] Implement exact batch-level COGS (`sale_items.batch_id → batches.unit_cost_paise`) and Largest-Remainder (Hamilton) proportional bill-level discount allocation
+- [x] Build `SalesAnalyticsPage.jsx` (8 KPIs + prev period delta, daily/weekly/monthly charts, category bar/donut, product rankings, inventory/supplier/stockout analytics) and `ProductDrilldownModal.jsx`
+- [x] Connect `DashboardPage.jsx` to live 30-day metrics & trend chart (preserving honest empty states for zero-data stores)
+- [x] Build `CameraBarcodeScannerModal.jsx` (on-demand permission, native `BarcodeDetector` + lazy ZXing fallback, camera switching, duplicate cooldown, cleanup on unmount, manual fallback) and integrate into `BillingPage` (POS) & `ProductsPage`
+- [x] Add `server/test/analytics.test.js` (6 tests) — total **`62/62 PASS`**, Vite build **`PASS`**, live `/api/health` **`200`**
+- [x] Update all docs & memory files
+- [ ] Manual browser verification of charts, drill-down modal, and live webcam/phone camera scanning
 
 ## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Pending`)
 

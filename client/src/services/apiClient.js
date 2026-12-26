@@ -227,3 +227,20 @@ export function fetchIntelligenceOverview(params = {}) {
 export function fetchExpiryIntelligence(params = {}) {
   return apiRequest(`/intelligence/expiry${buildQueryString(params)}`);
 }
+
+// Analytics
+export function fetchAnalyticsOverview(params = {}) {
+  return apiRequest(`/analytics/overview${buildQueryString(params)}`);
+}
+
+export function fetchProductAnalytics(params = {}) {
+  return apiRequest(`/analytics/products${buildQueryString(params)}`);
+}
+
+export function fetchProductDrilldown(productId, params = {}) {
+  return apiRequest(`/analytics/products/${encodeURIComponent(productId)}${buildQueryString(params)}`);
+}
+
+export function fetchOperationsAnalytics(params = {}) {
+  return apiRequest(`/analytics/operations${buildQueryString(params)}`);
+}

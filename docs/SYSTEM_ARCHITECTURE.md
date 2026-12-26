@@ -11,8 +11,8 @@ KiranaIQ uses a decoupled client-server architecture inside a simple monorepo:
 │  • Tailwind CSS             │                           │  • Routes → Controllers      │
 │  • React Router             │                           │  • Services (business logic) │
 │  • Lucide React             │                           │  • Repositories (SQL/libSQL) │
-│  • Recharts                 │                           │  • Validation & error layer  │
-│  • Camera Barcode (planned) │                           └──────────────┬───────────────┘
+│  • Recharts v3              │                           │  • Validation & error layer  │
+│  • Camera Barcode (ZXing)   │                           └──────────────┬───────────────┘
 └─────────────────────────────┘                                          │
                                                           ┌──────────────┴───────────────┐
                                                           │                              │

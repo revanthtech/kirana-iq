@@ -34,12 +34,12 @@ Its core differentiator is connecting five operational signals into explainable 
 | **Styling** | Tailwind CSS + `@tailwindcss/vite` | `^4.1.7` |
 | **Routing** | React Router (`react-router-dom`) | `^7.6.0` |
 | **Icons** | Lucide React | `^0.511.0` |
-| **Charts (planned use)** | Recharts | `^2.15.3` (resolved `2.15.4` — see known issues) |
+| **Charts** | Recharts | `^3` (upgraded in Phase 7) |
+| **Barcode** | Native `BarcodeDetector` + `@zxing/browser` (lazy fallback) | Installed in `client/` (Phase 7) |
 | **Backend framework** | Express (ES Modules) | `^5.1.0` |
 | **CORS / Env** | `cors` / `dotenv` | `^2.8.5` / `^16.5.0` |
 | **Database client** | Turso / libSQL (`@libsql/client`) | `^0.15.15` |
-| **AI (planned, Phase 6)** | Gemini API | Not installed yet |
-| **Barcode (planned, Phase 5)** | Browser camera-based scanning | Not implemented yet |
+| **AI (planned, Phase 8)** | Gemini API | Not installed yet |
 | **Deployment (planned)** | GitHub + Render + Turso | Not deployed yet |
 
 ## 4. Actual Folder Structure
@@ -258,5 +258,5 @@ See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 4:** Batch inventory, purchase receiving, `stock_movements` audit ledger *(Complete)*
 - **Phase 5:** Billing (POS) & transactional FEFO batch deduction *(Complete)*
 - **Phase 6 & 6.1:** Stockout logging, cumulative FEFO expiry/velocity/reorder intelligence, Capital-at-Risk cost-floor guidance, role-guarded alerts, lifecycle auto-resolution/suppression & audit notes *(Complete)*
-- **Phase 7:** Recharts dashboards, trends & camera barcode scanning *(Next)*
-- **Phase 8:** Gemini AI grounded explanations, hardening & Render + Turso deployment
+- **Phase 7:** Business Analytics (Recharts v3, batch COGS, Hamilton discount allocation), live Dashboard & browser camera barcode scanning *(Complete)*
+- **Phase 8:** Gemini AI grounded explanations, hardening & Render + Turso deployment *(Next)*

@@ -6,43 +6,68 @@ import {
   Boxes,
   CalendarClock,
   TrendingUp,
-  TrendingDown,
   AlertTriangle,
-  Activity,
   ArrowRight,
   RefreshCw,
   CheckCircle2,
   Package,
   ReceiptText,
   Bell,
-  Sparkles,
   ShoppingCart,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 import Card from '../components/ui/Card.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
 import { LoadingState, ErrorBanner } from '../components/ui/Feedback.jsx';
-import { fetchApiHealth } from '../services/apiClient.js';
+import {
+  fetchApiHealth,
+  fetchAnalyticsOverview,
+  fetchOperationsAnalytics,
+  fetchProductAnalytics,
+} from '../services/apiClient.js';
+import { formatPaiseToInr } from '../utils/currency.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const QUICK_ACTIONS = [
   {
-    label: 'Products Catalog',
-    description: 'SKUs, pricing & reorder levels',
-    to: '/products',
-    icon: Package,
-  },
-  {
-    label: 'Inventory & Batches',
-    description: 'Stock lots & expiry dates',
-    to: '/inventory',
-    icon: Boxes,
+    label: 'Sales Analytics',
+    description: 'Profit, trends & drill-downs',
+    to: '/sales-analytics',
+    icon: BarChart3,
   },
   {
     label: 'Billing (POS)',
-    description: 'FEFO batch-linked checkout',
+    description: 'Camera & USB barcode checkout',
     to: '/billing',
     icon: ReceiptText,
+  },
+  {
+    label: 'Expiry Intelligence',
+    description: '₹ Capital at risk & discounts',
+    to: '/expiry-intelligence',
+    icon: CalendarClock,
+  },
+  {
+    label: 'Alerts & Stockouts',
+    description: 'Actions & missed demand log',
+    to: '/alerts',
+    icon: Bell,
+  },
+  {
+    label: 'Inventory & Batches',
+    description: 'Stock lots & movement ledger',
+    to: '/inventory',
+    icon: Boxes,
   },
   {
     label: 'Purchases',
@@ -50,30 +75,15 @@ const QUICK_ACTIONS = [
     to: '/purchases',
     icon: ShoppingCart,
   },
-  {
-    label: 'Expiry Intelligence',
-    description: 'At-risk perishable batches',
-    to: '/expiry-intelligence',
-    icon: CalendarClock,
-  },
-  {
-    label: 'AI Assistant',
-    description: 'Grounded store explanations',
-    to: '/ai-assistant',
-    icon: Sparkles,
-  },
-];
-
-const SUMMARY_SLOTS = [
-  { label: 'Active SKUs', status: 'Not connected', icon: Package },
-  { label: 'Expiring Soon', status: 'Not connected', icon: CalendarClock },
-  { label: 'Stockout Alerts', status: 'Not connected', icon: AlertTriangle },
-  { label: 'Open Alerts', status: 'Not connected', icon: Bell },
 ];
 
 export default function DashboardPage() {
   const { user, store } = useAuth();
   const [health, setHealth] = useState({ state: 'loading', data: null, error: null });
+  const [overview, setOverview] = useState(null);
+  const [ops, setOps] = useState(null);
+  const [prodData, setProdData] = useState(null);
+  const [dashLoading, setDashLoading] = useState(true);
 
   const formattedDate = new Intl.DateTimeFormat('en-IN', {
     weekday: 'long',
@@ -92,9 +102,34 @@ export default function DashboardPage() {
     }
   };
 
+  const loadDashboard = async () => {
+    setDashLoading(true);
+    try {
+      const [ov, op, pr] = await Promise.all([
+        fetchAnalyticsOverview({ range: '30d' }),
+        fetchOperationsAnalytics({ range: '30d' }),
+        fetchProductAnalytics({ range: '30d' }),
+      ]);
+      setOverview(ov);
+      setOps(op);
+      setProdData(pr);
+    } catch {
+      // Keep honest empty state if fetch fails
+    } finally {
+      setDashLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadHealth();
+    loadDashboard();
   }, []);
+
+  const hasSales = (overview?.kpis?.billCount || 0) > 0;
+  const dailyTrend = (overview?.trends?.daily || []).map((d) => ({
+    period: d.period.slice(5),
+    salesInr: Number((d.netSalesPaise / 100).toFixed(2)),
+  }));
 
   return (
     <div className="space-y-6">
@@ -115,9 +150,8 @@ export default function DashboardPage() {
               Welcome back{user?.name ? `, ${user.name}` : ''}
             </h2>
             <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-              Manage your products and suppliers below. Analytics, expiry risk, stockout trends,
-              and purchasing intelligence will populate in later phases once billing and inventory
-              transactions are implemented.
+              Live 30-day overview powered by your actual sales, batch costs, expiry risk, and
+              missed-demand logs.
             </p>
           </div>
 
@@ -142,10 +176,10 @@ export default function DashboardPage() {
                   Currency: {store?.currency || 'INR'} • Timezone: {store?.timezone || 'Asia/Kolkata'}
                 </p>
                 <Link
-                  to="/products"
+                  to="/sales-analytics"
                   className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 mt-2"
                 >
-                  Open Products Catalog
+                  Open Full Analytics
                   <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
@@ -154,27 +188,160 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Honest Summary Strip (No invented numbers) */}
+      {/* Live 30d KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {SUMMARY_SLOTS.map(({ label, status, icon: Icon }) => (
-          <div
-            key={label}
-            className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500">{label}</span>
-              <Icon className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="text-2xl font-semibold text-slate-300 mt-2">—</p>
-            <p className="text-xs text-slate-500 mt-1">{status}</p>
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Net Sales (30d)</span>
+            <TrendingUp className="h-4 w-4 text-emerald-600" />
           </div>
-        ))}
+          <p className="text-2xl font-semibold text-slate-900 mt-2">
+            {dashLoading ? '—' : formatPaiseToInr(overview?.kpis?.netSalesPaise || 0)}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            {dashLoading ? 'Loading...' : `${overview?.kpis?.billCount || 0} completed bill(s)`}
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Gross Profit (30d)</span>
+            <BarChart3 className="h-4 w-4 text-sky-600" />
+          </div>
+          <p className="text-2xl font-semibold text-emerald-700 mt-2">
+            {dashLoading ? '—' : formatPaiseToInr(overview?.kpis?.grossProfitPaise || 0)}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            {overview?.kpis?.grossMarginPct !== null && overview?.kpis?.grossMarginPct !== undefined
+              ? `${overview.kpis.grossMarginPct}% gross margin (before tax/opex)`
+              : 'No sales yet'}
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Capital at Expiry Risk</span>
+            <CalendarClock className="h-4 w-4 text-amber-600" />
+          </div>
+          <p className="text-2xl font-semibold text-amber-700 mt-2">
+            {dashLoading ? '—' : formatPaiseToInr(ops?.inventory?.capitalAtRiskPaise || 0)}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            {ops ? `${formatPaiseToInr(ops.inventory.expiredValuePaise)} already expired` : 'Loading...'}
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Confirmed Missed Qty</span>
+            <AlertTriangle className="h-4 w-4 text-rose-500" />
+          </div>
+          <p className="text-2xl font-semibold text-slate-900 mt-2">
+            {dashLoading ? '—' : ops?.stockouts?.summary?.confirmedMissedQty || 0}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            {ops
+              ? `${ops.stockouts.summary.shelfEmptyObservationCount} shelf-empty obs (separate)`
+              : 'Loading...'}
+          </p>
+        </div>
       </section>
+
+      {/* Revenue Trend + Top Products */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2">
+          <Card
+            title="30-Day Net Sales Trend (₹)"
+            subtitle="Daily revenue in store timezone"
+            action={
+              <Link
+                to="/sales-analytics"
+                className="text-xs font-medium text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1"
+              >
+                Explore <ArrowRight className="h-3 w-3" />
+              </Link>
+            }
+          >
+            {dashLoading ? (
+              <LoadingState label="Loading sales trend..." />
+            ) : !hasSales ? (
+              <EmptyState
+                compact
+                icon={TrendingUp}
+                title="No sales data available yet."
+                description="Start recording sales in Billing (POS) to see live daily revenue trends."
+              />
+            ) : (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={dailyTrend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="period" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(val) => `₹${Number(val).toFixed(2)}`} />
+                    <Area
+                      type="monotone"
+                      dataKey="salesInr"
+                      name="Net Sales (₹)"
+                      stroke="#059669"
+                      fill="#d1fae5"
+                      strokeWidth={2}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <Card
+          title="Top Products (30d)"
+          subtitle="Ranked by net revenue"
+          action={
+            <Link
+              to="/sales-analytics"
+              className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
+            >
+              View all
+            </Link>
+          }
+        >
+          {dashLoading ? (
+            <LoadingState label="Loading products..." />
+          ) : !prodData?.topByRevenue?.length ? (
+            <EmptyState
+              compact
+              icon={Package}
+              title="No top products yet."
+              description="Complete sales in Billing (POS) to see top performers."
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {prodData.topByRevenue.slice(0, 5).map((p) => (
+                <li
+                  key={p.productId}
+                  className="flex items-center justify-between gap-2 text-xs border-b border-slate-100 pb-2 last:border-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-900 truncate">{p.name}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {p.unitsSold} {p.unit} sold
+                    </p>
+                  </div>
+                  <span className="font-semibold text-slate-900 whitespace-nowrap">
+                    {formatPaiseToInr(p.netSalesPaise)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
 
       {/* Quick Navigation Actions */}
       <Card
         title="Quick Navigation"
-        subtitle="Jump to any planned workspace module (business logic added in later phases)."
+        subtitle="Jump directly to daily operations or intelligence tools."
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {QUICK_ACTIONS.map(({ label, description, to, icon: Icon }) => (
@@ -198,88 +365,7 @@ export default function DashboardPage() {
         </div>
       </Card>
 
-      {/* Core Intelligence Sections (Honest Empty States) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card
-          title="Inventory Health"
-          subtitle="Overall stock coverage across active batches."
-          action={<StatusBadge variant="neutral">No Data</StatusBadge>}
-        >
-          <EmptyState
-            compact
-            icon={Boxes}
-            title="No inventory data available yet."
-            description="Add products and record opening stock or purchases to monitor healthy, low-stock, and overstock items."
-          />
-        </Card>
-
-        <Card
-          title="Expiry Alerts"
-          subtitle="Perishable batches approaching or past expiry date."
-          action={<StatusBadge variant="neutral">No Data</StatusBadge>}
-        >
-          <EmptyState
-            compact
-            icon={CalendarClock}
-            title="No expiry alerts yet."
-            description="Batch expiry tracking will highlight lots at risk of expiring before they sell once stock batches are recorded."
-          />
-        </Card>
-
-        <Card
-          title="Fast-Moving Products"
-          subtitle="Top SKUs ranked by daily and weekly sales velocity."
-          action={<StatusBadge variant="neutral">No Data</StatusBadge>}
-        >
-          <EmptyState
-            compact
-            icon={TrendingUp}
-            title="No sales data available yet."
-            description="Start recording sales to see analytics and identify fast-moving products."
-          />
-        </Card>
-
-        <Card
-          title="Slow-Moving Products"
-          subtitle="Items with low turnover or excess capital tied up on shelves."
-          action={<StatusBadge variant="neutral">No Data</StatusBadge>}
-        >
-          <EmptyState
-            compact
-            icon={TrendingDown}
-            title="No sales data available yet."
-            description="Start recording sales to see analytics and detect slow-moving inventory."
-          />
-        </Card>
-
-        <Card
-          title="Stockout Alerts"
-          subtitle="Missed customer demand tracked separately from fulfilled sales."
-          action={<StatusBadge variant="neutral">No Data</StatusBadge>}
-        >
-          <EmptyState
-            compact
-            icon={AlertTriangle}
-            title="No stockout events recorded yet."
-            description="Missed demand observations will appear here to support better reorder decisions without inflating sales totals."
-          />
-        </Card>
-
-        <Card
-          title="Recent Activity"
-          subtitle="Latest stock movements, purchases, sales, and alert actions."
-          action={<StatusBadge variant="neutral">No Data</StatusBadge>}
-        >
-          <EmptyState
-            compact
-            icon={Activity}
-            title="No recent activity yet."
-            description="Auditable stock movements, received purchases, completed bills, and alert responses will show up here."
-          />
-        </Card>
-      </div>
-
-      {/* Live Backend Connection Status (real API call) */}
+      {/* Live Backend Connection Status */}
       <Card
         title="System Connection Status"
         subtitle="Live health check from the Express API (/api/health)."
