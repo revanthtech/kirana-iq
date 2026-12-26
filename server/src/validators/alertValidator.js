@@ -1,6 +1,13 @@
 import { AppError } from '../utils/AppError.js';
 
-const ALLOWED_STATUSES = new Set(['open_and_ack', 'open', 'acknowledged', 'resolved', 'dismissed', 'all']);
+const ALLOWED_STATUSES = new Set([
+  'open_and_ack',
+  'open',
+  'acknowledged',
+  'resolved',
+  'dismissed',
+  'all',
+]);
 const ALLOWED_SEVERITIES = new Set(['low', 'medium', 'high', 'critical']);
 const ALLOWED_ALERT_TYPES = new Set([
   'expiry_risk',
@@ -10,7 +17,8 @@ const ALLOWED_ALERT_TYPES = new Set([
   'reorder_recommendation',
   'overstock',
 ]);
-const ALLOWED_ACTION_TYPES = new Set([
+
+export const ALL_ALERT_ACTION_TYPES = new Set([
   'acknowledged',
   'marked_discount',
   'created_purchase_order',
@@ -20,24 +28,71 @@ const ALLOWED_ACTION_TYPES = new Set([
   'note_added',
 ]);
 
-function parsePositiveInt(raw, fallback, { min = 1, max = 100 } = {}) {
+export const CASHIER_ALLOWED_ACTION_TYPES = new Set(['acknowledged', 'note_added']);
+
+export const TERMINAL_STATUS_CHANGING_ACTIONS = new Set([
+  'acknowledged',
+  'snoozed',
+  'marked_discount',
+  'created_purchase_order',
+  'wrote_off_expired',
+  'dismissed',
+]);
+
+function parseStrictInt(raw, fieldName, fallback, { min = 1, max = 100 }, details) {
   if (raw === undefined || raw === null || raw === '') return fallback;
-  const num = Number.parseInt(String(raw), 10);
-  if (!Number.isFinite(num) || num < min) return fallback;
-  return Math.min(num, max);
+  const str = String(raw).trim();
+  if (!/^-?\d+$/.test(str)) {
+    details[fieldName] = `${fieldName} must be an integer between ${min} and ${max}.`;
+    return fallback;
+  }
+  const num = Number.parseInt(str, 10);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    details[fieldName] = `${fieldName} must be between ${min} and ${max}.`;
+    return fallback;
+  }
+  return num;
 }
 
 export function validateAlertListQuery(query = {}) {
-  const rawStatus = typeof query.status === 'string' ? query.status.trim() : 'open_and_ack';
-  const status = ALLOWED_STATUSES.has(rawStatus) ? rawStatus : 'open_and_ack';
-  const rawSeverity = typeof query.severity === 'string' ? query.severity.trim() : '';
-  const severity = ALLOWED_SEVERITIES.has(rawSeverity) ? rawSeverity : '';
-  const rawType = typeof query.alertType === 'string' ? query.alertType.trim() : '';
-  const alertType = ALLOWED_ALERT_TYPES.has(rawType) ? rawType : '';
+  const details = {};
+
+  const rawStatus =
+    query.status === undefined || query.status === null || String(query.status).trim() === ''
+      ? 'open_and_ack'
+      : String(query.status).trim();
+  if (!ALLOWED_STATUSES.has(rawStatus)) {
+    details.status = 'Invalid status filter.';
+  }
+
+  const rawSeverity =
+    query.severity === undefined || query.severity === null ? '' : String(query.severity).trim();
+  if (rawSeverity && !ALLOWED_SEVERITIES.has(rawSeverity)) {
+    details.severity = 'Invalid severity filter.';
+  }
+
+  const rawType =
+    query.alertType === undefined || query.alertType === null ? '' : String(query.alertType).trim();
+  if (rawType && !ALLOWED_ALERT_TYPES.has(rawType)) {
+    details.alertType = 'Invalid alertType filter.';
+  }
+
   const productId = typeof query.productId === 'string' ? query.productId.trim() : '';
-  const page = parsePositiveInt(query.page, 1, { min: 1, max: 10000 });
-  const limit = parsePositiveInt(query.limit, 20, { min: 1, max: 100 });
-  return { status, severity, alertType, productId, page, limit };
+  const page = parseStrictInt(query.page, 'page', 1, { min: 1, max: 10000 }, details);
+  const limit = parseStrictInt(query.limit, 'limit', 20, { min: 1, max: 100 }, details);
+
+  if (Object.keys(details).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid alert query parameters.', details);
+  }
+
+  return {
+    status: rawStatus,
+    severity: rawSeverity,
+    alertType: rawType,
+    productId,
+    page,
+    limit,
+  };
 }
 
 export function validateAlertActionInput(body) {
@@ -52,8 +107,11 @@ export function validateAlertActionInput(body) {
       : String(body.notes).trim();
 
   const details = {};
-  if (!ALLOWED_ACTION_TYPES.has(actionType)) {
+  if (!ALL_ALERT_ACTION_TYPES.has(actionType)) {
     details.actionType = 'Invalid alert action type.';
+  }
+  if (actionType === 'note_added' && !notes) {
+    details.notes = 'Note text is required when adding a note.';
   }
   if (notes && notes.length > 500) {
     details.notes = 'Notes must be 500 characters or fewer.';
@@ -67,7 +125,25 @@ export function validateAlertActionInput(body) {
 }
 
 export function validateIntelligenceParams(query = {}) {
-  const lookbackDays = parsePositiveInt(query.lookbackDays, 30, { min: 7, max: 90 });
-  const expiryHorizonDays = parsePositiveInt(query.expiryHorizonDays, 14, { min: 1, max: 60 });
+  const details = {};
+  const lookbackDays = parseStrictInt(
+    query.lookbackDays,
+    'lookbackDays',
+    30,
+    { min: 7, max: 90 },
+    details
+  );
+  const expiryHorizonDays = parseStrictInt(
+    query.expiryHorizonDays,
+    'expiryHorizonDays',
+    14,
+    { min: 1, max: 60 },
+    details
+  );
+
+  if (Object.keys(details).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid intelligence parameters.', details);
+  }
+
   return { lookbackDays, expiryHorizonDays };
 }

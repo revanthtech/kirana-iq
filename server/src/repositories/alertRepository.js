@@ -98,6 +98,10 @@ export async function listAlerts(
         WHEN 'medium' THEN 2
         ELSE 3
       END ASC,
+      CASE WHEN json_valid(a.metrics_snapshot_json)
+        THEN COALESCE(CAST(json_extract(a.metrics_snapshot_json, '$.capitalAtRiskPaise') AS INTEGER), 0)
+        ELSE 0
+      END DESC,
       a.created_at DESC,
       a.id DESC
     LIMIT ? OFFSET ?;`,
@@ -149,18 +153,53 @@ export async function findAlertActionsByAlertId(db, storeId, alertId) {
   return res.rows.map(mapAlertActionRow);
 }
 
-export async function findOpenAlertByKey(db, storeId, productId, batchId, alertType) {
+/**
+ * Returns the most recent alert row for the logical key across ALL statuses
+ * so refresh logic can suppress immediate re-creation after dismiss/resolve.
+ */
+export async function findLatestAlertByKey(db, storeId, productId, batchId, alertType) {
   const res = await db.execute({
-    sql: `SELECT id, status FROM alerts
+    sql: `SELECT id, status, severity, resolved_at, metrics_snapshot_json, created_at
+      FROM alerts
       WHERE store_id = ?
         AND product_id = ?
         AND ((? IS NULL AND batch_id IS NULL) OR batch_id = ?)
         AND alert_type = ?
-        AND status IN ('open', 'acknowledged')
+      ORDER BY created_at DESC, rowid DESC
       LIMIT 1;`,
     args: [storeId, productId, batchId ?? null, batchId ?? null, alertType],
   });
-  return res.rows[0] ? { id: String(res.rows[0].id), status: String(res.rows[0].status) } : null;
+  if (!res.rows[0]) return null;
+  const r = res.rows[0];
+  return {
+    id: String(r.id),
+    status: String(r.status),
+    severity: String(r.severity),
+    resolvedAt: r.resolved_at ? String(r.resolved_at) : null,
+    metricsSnapshot: parseSnapshot(r.metrics_snapshot_json),
+    createdAt: String(r.created_at),
+  };
+}
+
+/**
+ * Fetches all currently active (open or acknowledged) alerts in a store
+ * for auto-resolution comparison during intelligence refresh.
+ */
+export async function listActiveAlertsForRefresh(db, storeId) {
+  const res = await db.execute({
+    sql: `SELECT id, product_id, batch_id, alert_type, status, metrics_snapshot_json
+      FROM alerts
+      WHERE store_id = ? AND status IN ('open', 'acknowledged');`,
+    args: [storeId],
+  });
+  return res.rows.map((r) => ({
+    id: String(r.id),
+    productId: String(r.product_id),
+    batchId: r.batch_id ? String(r.batch_id) : null,
+    alertType: String(r.alert_type),
+    status: String(r.status),
+    metricsSnapshot: parseSnapshot(r.metrics_snapshot_json),
+  }));
 }
 
 export async function insertAlert(db, storeId, alert) {
@@ -207,6 +246,20 @@ export async function updateAlertStatus(db, storeId, alertId, status, resolvedAt
   await db.execute({
     sql: 'UPDATE alerts SET status = ?, resolved_at = ? WHERE store_id = ? AND id = ?;',
     args: [status, resolvedAt ?? null, storeId, alertId],
+  });
+}
+
+export async function updateAlertStatusAndSnapshot(
+  db,
+  storeId,
+  alertId,
+  status,
+  resolvedAt,
+  metricsSnapshot
+) {
+  await db.execute({
+    sql: 'UPDATE alerts SET status = ?, resolved_at = ?, metrics_snapshot_json = ? WHERE store_id = ? AND id = ?;',
+    args: [status, resolvedAt ?? null, JSON.stringify(metricsSnapshot ?? {}), storeId, alertId],
   });
 }
 

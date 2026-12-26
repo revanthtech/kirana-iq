@@ -11,6 +11,10 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  History,
+  Send,
 } from 'lucide-react';
 import Card from '../components/ui/Card.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
@@ -19,12 +23,12 @@ import { LoadingState, ErrorBanner } from '../components/ui/Feedback.jsx';
 import LogStockoutModal from '../components/alerts/LogStockoutModal.jsx';
 import {
   fetchAlerts,
+  fetchAlertById,
   refreshAlerts,
   recordAlertAction,
   fetchStockouts,
   createStockout,
   fetchIntelligenceOverview,
-  fetchProducts,
 } from '../services/apiClient.js';
 import { formatPaiseToInr } from '../utils/currency.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -43,6 +47,16 @@ const ALERT_TYPE_LABELS = {
   stockout_risk: 'Stockout Risk',
   reorder_recommendation: 'Reorder',
   overstock: 'Overstock',
+};
+
+const ACTION_TYPE_LABELS = {
+  acknowledged: 'Acknowledged',
+  marked_discount: 'Marked Discounted',
+  created_purchase_order: 'Marked Ordered',
+  wrote_off_expired: 'Marked Written Off',
+  dismissed: 'Dismissed',
+  snoozed: 'Snoozed',
+  note_added: 'Note',
 };
 
 const STOCKOUT_TYPE_LABELS = {
@@ -70,6 +84,12 @@ export default function AlertsPage() {
   const [refreshMsg, setRefreshMsg] = useState('');
   const [busyAlertId, setBusyAlertId] = useState(null);
 
+  // Action history & notes state keyed by alertId
+  const [expandedAlertId, setExpandedAlertId] = useState(null);
+  const [historyByAlert, setHistoryByAlert] = useState({});
+  const [historyLoadingId, setHistoryLoadingId] = useState(null);
+  const [noteDraftByAlert, setNoteDraftByAlert] = useState({});
+
   // Stockouts tab
   const [stockouts, setStockouts] = useState([]);
   const [soPagination, setSoPagination] = useState({ page: 1, total: 0, totalPages: 1 });
@@ -77,7 +97,6 @@ export default function AlertsPage() {
   const [soLoading, setSoLoading] = useState(false);
   const [soError, setSoError] = useState('');
   const [soModalOpen, setSoModalOpen] = useState(false);
-  const [products, setProducts] = useState([]);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -125,11 +144,26 @@ export default function AlertsPage() {
     if (activeTab === 'stockouts') loadStockouts();
   }, [activeTab, loadStockouts]);
 
-  useEffect(() => {
-    fetchProducts({ status: 'active', limit: 100 })
-      .then((d) => setProducts(d.items || []))
-      .catch(() => {});
-  }, []);
+  const loadAlertHistory = async (alertId) => {
+    setHistoryLoadingId(alertId);
+    try {
+      const detail = await fetchAlertById(alertId);
+      setHistoryByAlert((prev) => ({ ...prev, [alertId]: detail.actions || [] }));
+    } catch (err) {
+      setAlertsError(err.message || 'Could not load action history.');
+    } finally {
+      setHistoryLoadingId(null);
+    }
+  };
+
+  const toggleHistory = async (alertId) => {
+    if (expandedAlertId === alertId) {
+      setExpandedAlertId(null);
+      return;
+    }
+    setExpandedAlertId(alertId);
+    await loadAlertHistory(alertId);
+  };
 
   const handleRefreshEngine = async () => {
     setRefreshing(true);
@@ -138,9 +172,10 @@ export default function AlertsPage() {
     try {
       const res = await refreshAlerts({ lookbackDays: 30, expiryHorizonDays: 14 });
       setRefreshMsg(
-        `Intelligence refreshed: ${res.createdCount} new alerts, ${res.updatedCount} updated.`
+        `Intelligence refreshed: ${res.createdCount} new, ${res.updatedCount} updated, ${res.autoResolvedCount} auto-resolved, ${res.suppressedCount} suppressed.`
       );
       await Promise.all([loadAlerts(), loadOverview()]);
+      if (expandedAlertId) await loadAlertHistory(expandedAlertId);
     } catch (err) {
       setAlertsError(err.message || 'Failed to refresh intelligence alerts.');
     } finally {
@@ -148,11 +183,15 @@ export default function AlertsPage() {
     }
   };
 
-  const handleAction = async (alertId, actionType) => {
+  const handleAction = async (alertId, actionType, notes = undefined) => {
     setBusyAlertId(alertId);
     setAlertsError('');
     try {
-      await recordAlertAction(alertId, { actionType });
+      const res = await recordAlertAction(alertId, { actionType, notes });
+      setHistoryByAlert((prev) => ({ ...prev, [alertId]: res.actions || [] }));
+      if (actionType === 'note_added') {
+        setNoteDraftByAlert((prev) => ({ ...prev, [alertId]: '' }));
+      }
       await loadAlerts();
     } catch (err) {
       setAlertsError(err.message || 'Could not record action.');
@@ -172,7 +211,8 @@ export default function AlertsPage() {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Alerts & Missed Demand</h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Actionable alerts ranked by severity and ₹ capital impact, with separate stockout tracking.
+            Actionable alerts ranked by severity and estimated ₹ capital impact, with separate
+            stockout tracking.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +247,7 @@ export default function AlertsPage() {
               {formatPaiseToInr(overview.summary.totalCapitalAtRiskPaise)}
             </p>
             <p className="text-xs text-slate-500 mt-0.5">
-              {overview.summary.expiryRiskBatchCount} at-risk batches
+              {overview.summary.expiryRiskBatchCount} at-risk batches (FEFO)
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -231,10 +271,12 @@ export default function AlertsPage() {
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <p className="text-xs font-medium text-slate-500">Missed Demand (30d)</p>
             <p className="text-2xl font-semibold text-slate-900 mt-1">
-              {overview.summary.missedDemandEventsCount}
+              {overview.summary.confirmedMissedDemandQty}
+              <span className="text-xs font-normal text-slate-500 ml-1">confirmed units</span>
             </p>
             <p className="text-xs text-slate-500 mt-0.5">
-              {overview.summary.missedDemandQty} units (separate from sales)
+              {overview.summary.quantifiedRequestCount} request(s) •{' '}
+              {overview.summary.shelfEmptyObservationCount} shelf-empty obs
             </p>
           </div>
         </div>
@@ -294,7 +336,9 @@ export default function AlertsPage() {
 
               <select
                 value={alertFilters.severity}
-                onChange={(e) => setAlertFilters((p) => ({ ...p, severity: e.target.value, page: 1 }))}
+                onChange={(e) =>
+                  setAlertFilters((p) => ({ ...p, severity: e.target.value, page: 1 }))
+                }
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-emerald-600"
               >
                 <option value="">All severities</option>
@@ -306,7 +350,9 @@ export default function AlertsPage() {
 
               <select
                 value={alertFilters.alertType}
-                onChange={(e) => setAlertFilters((p) => ({ ...p, alertType: e.target.value, page: 1 }))}
+                onChange={(e) =>
+                  setAlertFilters((p) => ({ ...p, alertType: e.target.value, page: 1 }))
+                }
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-emerald-600"
               >
                 <option value="">All alert types</option>
@@ -339,6 +385,9 @@ export default function AlertsPage() {
                 const snap = alert.metricsSnapshot;
                 const capitalPaise = snap?.capitalAtRiskPaise;
                 const isClosed = alert.status === 'resolved' || alert.status === 'dismissed';
+                const isExpanded = expandedAlertId === alert.id;
+                const history = historyByAlert[alert.id] || [];
+                const noteDraft = noteDraftByAlert[alert.id] || '';
 
                 return (
                   <Card key={alert.id} bodyClassName="p-4 sm:p-5 space-y-3">
@@ -351,9 +400,17 @@ export default function AlertsPage() {
                           <StatusBadge variant="neutral">
                             {ALERT_TYPE_LABELS[alert.alertType] || alert.alertType}
                           </StatusBadge>
-                          <StatusBadge variant={alert.status === 'resolved' ? 'success' : 'neutral'}>
+                          <StatusBadge
+                            variant={alert.status === 'resolved' ? 'success' : 'neutral'}
+                          >
                             {alert.status}
                           </StatusBadge>
+                          {snap?.hasInsufficientHistory && (
+                            <StatusBadge variant="warning">Insufficient history</StatusBadge>
+                          )}
+                          {snap?.productIsActive === false && (
+                            <StatusBadge variant="neutral">Archived SKU</StatusBadge>
+                          )}
                           {alert.isDemo && (
                             <span className="text-[10px] font-medium uppercase text-amber-700">
                               Demo
@@ -381,9 +438,9 @@ export default function AlertsPage() {
 
                     <p className="text-xs text-slate-600 leading-relaxed">{alert.explanation}</p>
 
-                    {!isClosed && (
-                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                        {alert.status === 'open' && (
+                    <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!isClosed && alert.status === 'open' && (
                           <button
                             type="button"
                             disabled={busyAlertId === alert.id}
@@ -394,7 +451,7 @@ export default function AlertsPage() {
                             Acknowledge
                           </button>
                         )}
-                        {alert.alertType === 'expiry_risk' && (
+                        {!isClosed && canManageCatalog && alert.alertType === 'expiry_risk' && (
                           <button
                             type="button"
                             disabled={busyAlertId === alert.id}
@@ -405,20 +462,22 @@ export default function AlertsPage() {
                             Mark Discounted
                           </button>
                         )}
-                        {['low_stock', 'stockout_risk', 'reorder_recommendation'].includes(
-                          alert.alertType
-                        ) && (
-                          <button
-                            type="button"
-                            disabled={busyAlertId === alert.id}
-                            onClick={() => handleAction(alert.id, 'created_purchase_order')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                          >
-                            <ShoppingCart className="h-3.5 w-3.5" />
-                            Mark Ordered
-                          </button>
-                        )}
-                        {alert.alertType === 'expired_stock' && (
+                        {!isClosed &&
+                          canManageCatalog &&
+                          ['low_stock', 'stockout_risk', 'reorder_recommendation'].includes(
+                            alert.alertType
+                          ) && (
+                            <button
+                              type="button"
+                              disabled={busyAlertId === alert.id}
+                              onClick={() => handleAction(alert.id, 'created_purchase_order')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <ShoppingCart className="h-3.5 w-3.5" />
+                              Mark Ordered
+                            </button>
+                          )}
+                        {!isClosed && canManageCatalog && alert.alertType === 'expired_stock' && (
                           <button
                             type="button"
                             disabled={busyAlertId === alert.id}
@@ -429,15 +488,88 @@ export default function AlertsPage() {
                             Mark Written Off
                           </button>
                         )}
-                        <button
-                          type="button"
-                          disabled={busyAlertId === alert.id}
-                          onClick={() => handleAction(alert.id, 'dismissed')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-500 hover:bg-slate-100 cursor-pointer"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          Dismiss
-                        </button>
+                        {!isClosed && canManageCatalog && (
+                          <button
+                            type="button"
+                            disabled={busyAlertId === alert.id}
+                            onClick={() => handleAction(alert.id, 'dismissed')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-500 hover:bg-slate-100 cursor-pointer"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Dismiss
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleHistory(alert.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+                      >
+                        <History className="h-3.5 w-3.5" />
+                        History ({alert.actionCount})
+                        {isExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="pt-3 border-t border-slate-100 space-y-3 bg-slate-50/60 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 px-4 sm:px-5 pb-4 rounded-b-xl">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            maxLength={500}
+                            value={noteDraft}
+                            onChange={(e) =>
+                              setNoteDraftByAlert((prev) => ({
+                                ...prev,
+                                [alert.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Add an audit note for this alert..."
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-600"
+                          />
+                          <button
+                            type="button"
+                            disabled={!noteDraft.trim() || busyAlertId === alert.id}
+                            onClick={() => handleAction(alert.id, 'note_added', noteDraft.trim())}
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-900 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Send className="h-3 w-3" />
+                            Save Note
+                          </button>
+                        </div>
+
+                        {historyLoadingId === alert.id ? (
+                          <p className="text-xs text-slate-500">Loading action history...</p>
+                        ) : history.length === 0 ? (
+                          <p className="text-xs text-slate-500">No actions recorded yet.</p>
+                        ) : (
+                          <ul className="space-y-2">
+                            {history.map((act) => (
+                              <li
+                                key={act.id}
+                                className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-medium text-slate-900">
+                                    {ACTION_TYPE_LABELS[act.actionType] || act.actionType}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    {act.actedByName || 'System'} •{' '}
+                                    {act.createdAt.replace('T', ' ').slice(0, 16)}
+                                  </span>
+                                </div>
+                                {act.notes && (
+                                  <p className="text-slate-600 mt-1 leading-relaxed">{act.notes}</p>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     )}
                   </Card>
@@ -492,7 +624,8 @@ export default function AlertsPage() {
               ))}
             </select>
             <p className="text-xs text-slate-500">
-              Strictly separate from sales revenue & POS receipts.
+              Strictly separate from sales revenue. Shelf-empty sightings never fabricate demand
+              units.
             </p>
           </Card>
 
@@ -508,7 +641,7 @@ export default function AlertsPage() {
                 <EmptyState
                   icon={AlertTriangle}
                   title="No stockout events logged"
-                  description="Record customer requests for out-of-stock products to improve reorder recommendations."
+                  description="Record customer requests or empty-shelf sightings to improve stock visibility separately from sales."
                 />
               </div>
             ) : (
@@ -541,7 +674,9 @@ export default function AlertsPage() {
                             </StatusBadge>
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap text-slate-800">
-                            {ev.requestedQty ?? '—'} / {ev.fulfilledQty} {ev.productUnit}
+                            {ev.requestedQty === null
+                              ? 'Unquantified'
+                              : `${ev.requestedQty} / ${ev.fulfilledQty} ${ev.productUnit}`}
                           </td>
                           <td className="px-4 py-3 text-slate-600 max-w-xs truncate">
                             {ev.notes || '—'}
@@ -589,7 +724,6 @@ export default function AlertsPage() {
 
       <LogStockoutModal
         open={soModalOpen}
-        products={products}
         onClose={() => setSoModalOpen(false)}
         onSubmit={handleLogStockout}
       />

@@ -4,6 +4,27 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 6.1: Intelligence Engine Accuracy, Security & Reliability
+
+**Goal:** Resolve all P1, P2, and P3 findings from the independent Phase 6 quality audit without altering applied migrations (`001`–`003`) or starting Phase 7.
+
+**Key changes:**
+- **Cumulative FEFO expiry forecasting:** `intelligenceQueryRepository.js` now sorts batches in strict FEFO order (`expiry_date ASC NULLS LAST, received_date ASC, created_at ASC, id ASC`), and `intelligenceService.js` consumes demand cumulatively across dated active batches so earlier batches consume forecast demand before later batches.
+- **Stockout & missed-demand accuracy:** SQL never coerces `NULL` `requested_qty` to `1`; `shelf_empty` observations are separated from `confirmedMissedDemandQty` and never inflate reorder targets.
+- **RBAC & alert lifecycle:** `alertService.js` restricts managerial actions (`snoozed`, `marked_discount`, `created_purchase_order`, `wrote_off_expired`, `dismissed`) to `owner`/`manager` (`cashier` gets `403` and may perform `acknowledged`/`note_added` only), blocks invalid transitions on terminal alerts (`409`), auto-resolves cleared active alerts on refresh with an auditable `note_added` entry, suppresses immediate re-creation of dismissed/manually resolved alerts while conditions persist, and sorts `GET /api/alerts` by `severity ASC`, then `json_extract(metrics_snapshot_json, '$.capitalAtRiskPaise') DESC` (guarded by `json_valid`).
+- **Reordering, history, archived stock & cost floor:** Smart reorder excludes expiring-soon unsold units from `usableSellableQty`, skips zero-sales auto-orders (`skippedReorderReviews`), pauses reorders when active expiry risk exists and usable stock covers lead time, and uses deterministic latest batch cost. Uses earliest batch receipt/sale date for `observedDays` (labelling `<7d` as `insufficient_history` and preventing false dead stock). Includes archived products with remaining expired/expiring stock for write-off visibility only. Caps cost-floor discount guidance at MRP when `sellingPricePaise > mrpPaise` and tags `costFloorBasis: 'purchase_cost_only'`.
+- **Hardening & validation:** Added `getLocalDayStartUtcIso` / `getLocalDayEndUtcIso` in `utils/date.js` (fixed `formatToParts` millisecond truncation caught by unit test), strict `400` validation for query params/date ranges/invalid `shelf_empty` combinations, and rejected new stockout observations for archived products (`400 ARCHIVED_PRODUCT`).
+- **Frontend:** Replaced 100-item dropdown in `LogStockoutModal.jsx` with async searchable paginated active-product picker; added expandable action history & notes drawer + role-gated buttons in `AlertsPage.jsx`; added `Archived`, `Insufficient history`, and `Capped at MRP` badges in `ExpiryIntelligencePage.jsx`.
+- **Tests:** Expanded `server/test/intelligence.test.js` from 4 → 9 deterministic tests covering all audit cases.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 0 | Skipped: 3`).
+- `npm.cmd --prefix server run test`: **PASS** (`56/56`, `0` failed, 8 suites, `9655.0319ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `1674 modules`, `index-wcX4vG8g.css 36.32 kB`, `index-CjBCz-xG.js 472.60 kB`, `6.16s`).
+- Live `GET /api/health` → **HTTP 200** (`databaseStatus: "connected"`, `databaseMode: "local"`); unauth `/api/alerts`, `/api/intelligence/expiry`, `/api/stockouts` → **HTTP 401**.
+
+---
+
 ## 2026-12-26 — Phase 6: Stockouts, Alerts & Intelligence Engine (+ Capital-at-Risk)
 
 **Innovation decision:** After evaluating 3 candidate opportunities against actual schema/data, selected **Capital-at-Risk Action Quantification & Cost-Floor Discount Guidance** (zero new tables/migrations) as the single Phase 6 signature enhancement. Clearly treated as a promising innovation hypothesis pending real-world shopkeeper validation.

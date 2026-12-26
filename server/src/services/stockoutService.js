@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { AppError } from '../utils/AppError.js';
+import { getLocalDayStartUtcIso, getLocalDayEndUtcIso } from '../utils/date.js';
 import { findProductById } from '../repositories/productRepository.js';
 import {
   insertStockoutEvent,
@@ -7,12 +8,18 @@ import {
   listStockoutEvents,
 } from '../repositories/stockoutRepository.js';
 
-export async function getStockoutEvents(db, storeId, query) {
-  return listStockoutEvents(db, storeId, query);
+export async function getStockoutEvents(db, storeId, query, timeZone = 'Asia/Kolkata') {
+  const mappedQuery = {
+    ...query,
+    observedAtFrom: query.dateFrom ? getLocalDayStartUtcIso(query.dateFrom, timeZone) : '',
+    observedAtTo: query.dateTo ? getLocalDayEndUtcIso(query.dateTo, timeZone) : '',
+  };
+  return listStockoutEvents(db, storeId, mappedQuery);
 }
 
 /**
  * Logs a missed-demand observation strictly separate from `sales` and `sale_items`.
+ * Rejects archived products so inactive catalog items cannot accumulate fake missed demand.
  */
 export async function logStockoutEvent(db, auth, input) {
   const product = await findProductById(db, auth.storeId, input.productId);
@@ -22,6 +29,15 @@ export async function logStockoutEvent(db, auth, input) {
       'INVALID_PRODUCT',
       'Selected product does not exist in your store.',
       { productId: 'Select a valid product from your store.' }
+    );
+  }
+
+  if (!product.isActive) {
+    throw new AppError(
+      400,
+      'ARCHIVED_PRODUCT',
+      'Cannot log new stockout observations for an archived product.',
+      { productId: 'Restore this product before logging missed demand.' }
     );
   }
 

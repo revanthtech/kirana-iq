@@ -8,6 +8,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ### Planned
 - Phase 7: Recharts executive dashboards, sales trend visualizations, and camera barcode scanning.
 
+## [0.7.1] - 2026-12-26
+
+### Fixed & Hardened (Phase 6.1 — Intelligence Accuracy, Security & Reliability)
+- **Cumulative FEFO expiry forecasting:** Sorted batches in FEFO order and deducted forecast demand cumulatively across earlier batches before projecting later-batch unsold stock and Capital at Risk.
+- **Stockout separation:** Removed `COALESCE(requested_qty, 1)` fabrication; separated unquantified `shelf_empty` sightings from `confirmedMissedDemandQty` so they never inflate reorder quantities.
+- **Alert RBAC & terminal-state guards:** Restricted managerial alert actions to `owner`/`manager` (`403` for `cashier`); allowed `cashier` informational actions (`acknowledged`, `note_added`); blocked status transitions on resolved/dismissed alerts (`409`).
+- **Alert lifecycle & sorting:** Auto-resolved stale active alerts on refresh with an audit note, suppressed immediate duplicate re-creation of manually dismissed/resolved alerts while persisting conditions (re-opening on genuine recurrence or escalation), and sorted alerts by `severity ASC` then `capitalAtRiskPaise DESC`.
+- **Reordering, observed history & archived stock:** Excluded soon-to-expire stock from usable reorder cover, stopped auto-ordering zero-sales SKUs, paused reorders during active expiry risk when cover suffices, used deterministic latest batch purchase cost, switched velocity to `observedDays` (preventing false dead stock on new SKUs), and surfaced remaining expired/expiring stock for archived SKUs.
+- **Timezone, validation & MRP cap:** Added store-local (`Asia/Kolkata`) UTC day boundaries, strict `400` query/date-range/stockout validation, archived-product stockout rejection, and MRP cap on cost-floor discount guidance.
+- **UI improvements:** Replaced `limit: 100` dropdown in `LogStockoutModal` with async searchable paginated picker; added expandable action history & audit note form in `AlertsPage`; added `Archived`, `Insufficient history`, and `Capped at MRP` badges in `ExpiryIntelligencePage`.
+- **Tests:** Expanded `server/test/intelligence.test.js` to 9 tests — total **`56/56 PASS`**.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added (Phase 6 — Stockouts, Alerts & Intelligence Engine + Capital-at-Risk)

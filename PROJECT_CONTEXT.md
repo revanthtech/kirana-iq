@@ -104,7 +104,7 @@ kiranaiq/
 │   │   ├── purchases.test.js        # 6 atomic purchase receiving & isolation tests
 │   │   ├── inventory.test.js        # 6 batch inventory, CAS concurrency & ledger tests
 │   │   ├── sales.test.js            # 6 POS checkout, FEFO splitting & oversell tests
-│   │   └── intelligence.test.js     # 4 Capital-at-Risk, stockout, alerts & action tests
+│   │   └── intelligence.test.js     # 9 FEFO Capital-at-Risk, stockout, RBAC, lifecycle & boundary tests
 │   └── src/
 │       ├── server.js                # Boots HTTP listener on env.port (default 5000)
 │       ├── app.js                   # Express app factory (CORS, JSON limit, Origin guard, routes)
@@ -171,7 +171,7 @@ kiranaiq/
 │       │   ├── AppError.js
 │       │   ├── password.js          # Async scrypt + timingSafeEqual (demo hash compatible)
 │       │   ├── cookies.js           # SHA-256 token hash + HttpOnly/SameSite/Secure helpers
-│       │   ├── date.js              # Store-timezone YYYY-MM-DD + roundQty helpers
+│       │   ├── date.js              # Store-timezone YYYY-MM-DD, local UTC day bounds + roundQty helpers
 │       │   └── dbResolver.js
 │       └── db/
 │           ├── migrate.js           # Versioned SQL migration runner (schema_migrations)
@@ -257,6 +257,6 @@ See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 3:** Real authentication (scrypt + revocable HttpOnly sessions + CSRF Origin guard + rate limiting) & store-scoped `products` / `suppliers` CRUD APIs and UI *(Complete)*
 - **Phase 4:** Batch inventory, purchase receiving, `stock_movements` audit ledger *(Complete)*
 - **Phase 5:** Billing (POS) & transactional FEFO batch deduction *(Complete)*
-- **Phase 6:** Stockout logging, expiry/velocity/reorder intelligence, Capital-at-Risk cost-floor guidance, alerts & actions *(Complete)*
+- **Phase 6 & 6.1:** Stockout logging, cumulative FEFO expiry/velocity/reorder intelligence, Capital-at-Risk cost-floor guidance, role-guarded alerts, lifecycle auto-resolution/suppression & audit notes *(Complete)*
 - **Phase 7:** Recharts dashboards, trends & camera barcode scanning *(Next)*
 - **Phase 8:** Gemini AI grounded explanations, hardening & Render + Turso deployment

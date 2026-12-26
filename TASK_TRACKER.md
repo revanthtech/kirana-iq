@@ -90,6 +90,20 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Update all docs & memory files (including innovation rationale & limitations)
 - [ ] Manual browser check of Alerts refresh, alert actions, stockout logging, and Expiry Intelligence table
 
+## Phase 6.1 — Intelligence Accuracy, Security & Reliability (`Complete`)
+
+- [x] Fix cumulative FEFO multi-batch expiry forecasting (`expiry_date ASC, received_date ASC`) and verify ₹100 audit example (`0` and `2` unsold)
+- [x] Separate unquantified `shelf_empty` observations from confirmed missed demand (`NULL` never converted to `1`)
+- [x] Enforce role permissions on `POST /api/alerts/:id/actions` (`cashier`: `acknowledged`/`note_added` only; `owner`/`manager`: full actions) and terminal-state `409` guards
+- [x] Harden smart reordering (exclude expiring-soon stock, avoid zero-sales auto-orders, pause on active expiry risk when cover suffices, deterministic latest batch cost)
+- [x] Track observed product history (`observedDays`) with `insufficient_history` labelling preventing false dead-stock flags
+- [x] Include archived products' remaining expired/expiring stock in Expiry Intelligence (write-off only, never reorder/overstock)
+- [x] Auto-resolve stale active alerts on refresh with audit note, suppress dismissed duplicates while persisting condition, and recreate on recurrence/escalation
+- [x] Upgrade `LogStockoutModal` to searchable paginated picker (removes `limit: 100` truncation), add expandable alert action history & notes panel in `AlertsPage`, sort alerts by `severity + capitalAtRiskPaise DESC`
+- [x] Add store-timezone UTC day boundaries (`Asia/Kolkata`), strict query/date-range validation, invalid `shelf_empty` rejection, archived stockout rejection, and MRP cap on cost-floor guidance
+- [x] Expand `server/test/intelligence.test.js` to 9 tests — total **`56/56 PASS`**, client build **`PASS`**, live `/api/health` **`200`**
+- [ ] Manual browser check of searchable stockout picker, expandable history drawer, and archived/low-history badges
+
 ## Phase 7 — Dashboards, Trends & Barcode Scanning (`Pending`)
 
 - [ ] Upgrade `recharts` from `2.15.x` to `v3`

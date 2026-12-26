@@ -61,7 +61,16 @@ export async function findStockoutEventById(db, storeId, id) {
 export async function listStockoutEvents(
   db,
   storeId,
-  { productId = '', eventType = '', dateFrom = '', dateTo = '', page = 1, limit = 15 } = {}
+  {
+    productId = '',
+    eventType = '',
+    dateFrom = '',
+    dateTo = '',
+    observedAtFrom = '',
+    observedAtTo = '',
+    page = 1,
+    limit = 15,
+  } = {}
 ) {
   const conditions = ['se.store_id = ?'];
   const args = [storeId];
@@ -74,13 +83,17 @@ export async function listStockoutEvents(
     conditions.push('se.event_type = ?');
     args.push(eventType);
   }
-  if (dateFrom) {
+
+  const startIso = observedAtFrom || (dateFrom ? `${dateFrom}T00:00:00.000Z` : '');
+  const endIso = observedAtTo || (dateTo ? `${dateTo}T23:59:59.999Z` : '');
+
+  if (startIso) {
     conditions.push('se.observed_at >= ?');
-    args.push(`${dateFrom}T00:00:00.000Z`);
+    args.push(startIso);
   }
-  if (dateTo) {
+  if (endIso) {
     conditions.push('se.observed_at <= ?');
-    args.push(`${dateTo}T23:59:59.999Z`);
+    args.push(endIso);
   }
 
   const whereClause = conditions.join(' AND ');

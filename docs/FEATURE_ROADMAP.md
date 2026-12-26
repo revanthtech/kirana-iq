@@ -1,6 +1,6 @@
 # KiranaIQ — Feature Roadmap
 
-> **Current status:** Phase 6 (Stockouts, Alerts & Intelligence Engine + Capital-at-Risk) **Complete**. Phases 7–8 below are pending.
+> **Current status:** Phase 6.1 (Intelligence Engine Accuracy, Security & Reliability) **Complete**. Phases 7–8 below are pending.
 
 ## Phase 0 — Project Foundation (`Complete`)
 - Monorepo scaffold (`client/`, `server/`, `docs/`), root scripts, `.env.example`, `.gitignore`.

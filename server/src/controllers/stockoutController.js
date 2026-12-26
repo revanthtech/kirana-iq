@@ -8,7 +8,12 @@ import { getStockoutEvents, logStockoutEvent } from '../services/stockoutService
 export async function listStockoutsHandler(req, res) {
   const query = validateStockoutListQuery(req.query);
   const db = await resolveDbClient(req);
-  const result = await getStockoutEvents(db, req.auth.storeId, query);
+  const result = await getStockoutEvents(
+    db,
+    req.auth.storeId,
+    query,
+    req.auth.store?.timezone || 'Asia/Kolkata'
+  );
   res.status(200).json(result);
 }
 

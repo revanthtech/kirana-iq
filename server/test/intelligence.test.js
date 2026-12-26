@@ -8,6 +8,11 @@ import { runMigrations } from '../src/db/migrate.js';
 import { seedDemoData } from '../src/db/seed.js';
 import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/utils/password.js';
+import {
+  getTodayIsoDate,
+  getLocalDayStartUtcIso,
+  getLocalDayEndUtcIso,
+} from '../src/utils/date.js';
 import { createRateLimiter } from '../src/middleware/rateLimiter.js';
 import { computeStoreIntelligence } from '../src/services/intelligenceService.js';
 
@@ -21,7 +26,13 @@ async function loginCookie(baseUrl, email, password) {
   return res.headers.get('set-cookie').split(';')[0];
 }
 
-describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', () => {
+function addDaysIso(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Alerts', () => {
   let tempDir;
   let dbClient;
   let server;
@@ -29,6 +40,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
   let ownerCookie;
   let cashierCookie;
   let storeBCookie;
+  let storeCCookie;
   let sampleProductId;
 
   before(async () => {
@@ -43,7 +55,15 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     await dbClient.execute({
       sql: `INSERT INTO users (id, store_id, name, email, password_hash, role, is_active, is_demo, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, 'cashier', 1, 0, ?, ?);`,
-      args: ['cashier-int-1', 'demo-store-001', 'Intel Cashier', 'cashier-int@kiranaiq.local', cashierHash, now, now],
+      args: [
+        'cashier-int-1',
+        'demo-store-001',
+        'Intel Cashier',
+        'cashier-int@kiranaiq.local',
+        cashierHash,
+        now,
+        now,
+      ],
     });
 
     const app = createApp({
@@ -73,6 +93,20 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     });
     assert.equal(regB.status, 201);
     storeBCookie = regB.headers.get('set-cookie').split(';')[0];
+
+    const regC = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Store C Owner',
+        storeName: 'Store C Mart',
+        email: 'owner-int@storec.local',
+        password: 'StoreCPassword123!',
+      }),
+    });
+    assert.equal(regC.status, 201);
+    storeCCookie = regC.headers.get('set-cookie').split(';')[0];
+
     sampleProductId = 'demo-prod-001';
   });
 
@@ -103,6 +137,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
           sellingPricePaise: 10000,
           reorderLevel: 5,
           isPerishable: true,
+          isActive: true,
           supplierId: 's1',
           supplierName: 'Dairy Co',
           leadTimeDays: 1,
@@ -117,6 +152,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
           sellingPricePaise: 25000,
           reorderLevel: 10,
           isPerishable: false,
+          isActive: true,
           supplierId: 's2',
           supplierName: 'Grain Co',
           leadTimeDays: 3,
@@ -131,6 +167,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
           sellingPricePaise: 15000,
           reorderLevel: 4,
           isPerishable: false,
+          isActive: true,
           supplierId: null,
           supplierName: null,
           leadTimeDays: 2,
@@ -142,8 +179,8 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
           productId: 'p-exp',
           batchCode: 'PAN-1',
           receivedDate: '2026-12-20',
-          expiryDate: '2026-12-30', // 4 days from 2026-12-26
-          unitCostPaise: 7500, // selling 10000 -> 25% max discount without loss
+          expiryDate: '2026-12-30',
+          unitCostPaise: 7500,
           initialQty: 20,
           remainingQty: 14,
           status: 'active',
@@ -153,7 +190,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
           productId: 'p-exp',
           batchCode: 'PAN-OLD',
           receivedDate: '2026-12-10',
-          expiryDate: '2026-12-24', // expired 2 days ago
+          expiryDate: '2026-12-24',
           unitCostPaise: 7500,
           initialQty: 4,
           remainingQty: 2,
@@ -183,11 +220,19 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
         },
       ],
       salesByProduct: new Map([
-        ['p-exp', 30], // 1/day over 30d -> 4 expected in 4 days -> 10 projected unsold -> 75000 paise risk!
+        ['p-exp', 30], // 1/day over 30d -> 4 expected in 4d -> 10 unsold -> 75000 paise risk
         ['p-low', 60], // 2/day
       ]),
       stockoutsByProduct: new Map([
-        ['p-low', { eventCount: 2, missedQty: 5 }],
+        [
+          'p-low',
+          {
+            eventCount: 2,
+            quantifiedRequestCount: 2,
+            shelfEmptyObservationCount: 0,
+            confirmedMissedQty: 5,
+          },
+        ],
       ]),
     };
 
@@ -201,6 +246,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     assert.equal(expRisk.projectedUnsoldQty, 10);
     assert.equal(expRisk.capitalAtRiskPaise, 75000);
     assert.equal(expRisk.maxDiscountPctWithoutLoss, 25);
+    assert.equal(expRisk.costFloorBasis, 'purchase_cost_only');
 
     const expired = result.expiryItems.find((i) => i.batchId === 'b-past');
     assert.equal(expired.riskCategory, 'expired');
@@ -208,7 +254,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
 
     const reorder = result.reorderSuggestions.find((r) => r.productId === 'p-low');
     assert.ok(reorder);
-    assert.equal(reorder.missedDemandQty, 5);
+    assert.equal(reorder.confirmedMissedDemandQty, 5);
     assert.equal(reorder.daysOfStock, 2);
 
     assert.equal(result.summary.totalCapitalAtRiskPaise, 75000);
@@ -217,28 +263,471 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     assert.equal(result.summary.missedDemandEventsCount, 2);
   });
 
-  it('logs stockout_events strictly separate from sales and rejects invalid quantities', async () => {
-    const beforeSales = Number((await dbClient.execute('SELECT COUNT(*) AS c FROM sales;')).rows[0].c);
-    const beforeSaleItems = Number((await dbClient.execute('SELECT COUNT(*) AS c FROM sale_items;')).rows[0].c);
+  it('forecasts multi-batch expiry cumulatively in FEFO order (audit example: 0 and 2 unsold, ₹100 risk)', () => {
+    const facts = {
+      products: [
+        {
+          id: 'p-fefo',
+          sku: 'P-FEFO',
+          name: 'Curd 400g',
+          category: 'Dairy',
+          unit: 'cup',
+          mrpPaise: 7000,
+          sellingPricePaise: 7000,
+          reorderLevel: 2,
+          isPerishable: true,
+          isActive: true,
+          supplierId: 's1',
+          supplierName: 'Dairy Co',
+          leadTimeDays: 1,
+        },
+      ],
+      // Intentionally pass later-expiry batch FIRST to verify sorting by expiry_date ASC
+      batches: [
+        {
+          id: 'b-later',
+          productId: 'p-fefo',
+          batchCode: 'B-LATER',
+          receivedDate: '2026-12-22',
+          expiryDate: '2026-12-31', // +5 days from 2026-12-26
+          unitCostPaise: 5000, // ₹50
+          initialQty: 6,
+          remainingQty: 6,
+          status: 'active',
+        },
+        {
+          id: 'b-earlier',
+          productId: 'p-fefo',
+          batchCode: 'B-EARLY',
+          receivedDate: '2026-12-21',
+          expiryDate: '2026-12-29', // +3 days from 2026-12-26
+          unitCostPaise: 5000, // ₹50
+          initialQty: 6,
+          remainingQty: 6,
+          status: 'active',
+        },
+        {
+          id: 'b-quarantined',
+          productId: 'p-fefo',
+          batchCode: 'B-QUAR',
+          receivedDate: '2026-12-20',
+          expiryDate: '2026-12-28',
+          unitCostPaise: 5000,
+          initialQty: 10,
+          remainingQty: 10,
+          status: 'quarantined',
+        },
+      ],
+      salesByProduct: new Map([['p-fefo', 60]]), // 2 units/day over 30 days
+      stockoutsByProduct: new Map(),
+    };
 
-    // Invalid partial_fulfillment with fulfilledQty = 0
+    const result = computeStoreIntelligence(facts, {
+      todayIso: '2026-12-26',
+      lookbackDays: 30,
+      expiryHorizonDays: 14,
+    });
+
+    // Batch A sells 6 in days 1-3 -> 0 unsold (not flagged).
+    assert.equal(result.expiryItems.find((i) => i.batchId === 'b-earlier'), undefined);
+    // Quarantined batch excluded from expiry risk and sellable stock.
+    assert.equal(result.expiryItems.find((i) => i.batchId === 'b-quarantined'), undefined);
+    // Batch B only gets days 4-5 (4 units sold) -> 2 unsold at ₹50 = ₹100 (10000 paise).
+    const later = result.expiryItems.find((i) => i.batchId === 'b-later');
+    assert.ok(later);
+    assert.equal(later.projectedUnsoldQty, 2);
+    assert.equal(later.capitalAtRiskPaise, 10000);
+    assert.equal(result.summary.totalCapitalAtRiskPaise, 10000);
+  });
+
+  it('handles reordering with soon-to-expire stock, zero sales, expiry-risk pause, and latest batch cost', () => {
+    const facts = {
+      products: [
+        {
+          id: 'p-soon',
+          sku: 'P-SOON',
+          name: 'Milk 1L',
+          category: 'Dairy',
+          unit: 'pack',
+          mrpPaise: 6500,
+          sellingPricePaise: 6000,
+          reorderLevel: 4,
+          isPerishable: true,
+          isActive: true,
+          supplierId: 's1',
+          supplierName: 'Fresh Dairy',
+          leadTimeDays: 3,
+        },
+        {
+          id: 'p-zero',
+          sku: 'P-ZERO',
+          name: 'Rare Spice 50g',
+          category: 'Groceries',
+          unit: 'pack',
+          mrpPaise: 12000,
+          sellingPricePaise: 11000,
+          reorderLevel: 5,
+          isPerishable: false,
+          isActive: true,
+          supplierId: null,
+          supplierName: null,
+          leadTimeDays: 2,
+        },
+        {
+          id: 'p-pause',
+          sku: 'P-PAUSE',
+          name: 'Yogurt 500g',
+          category: 'Dairy',
+          unit: 'cup',
+          mrpPaise: 9000,
+          sellingPricePaise: 9000,
+          reorderLevel: 10,
+          isPerishable: true,
+          isActive: true,
+          supplierId: 's1',
+          supplierName: 'Fresh Dairy',
+          leadTimeDays: 2,
+        },
+      ],
+      batches: [
+        {
+          id: 'b-soon-1',
+          productId: 'p-soon',
+          batchCode: 'MILK-1',
+          receivedDate: '2026-12-20',
+          expiryDate: '2026-12-27', // expires in 1 day -> 1 sold, 9 unsold!
+          unitCostPaise: 4500,
+          initialQty: 10,
+          remainingQty: 10,
+          status: 'active',
+        },
+        {
+          id: 'b-zero',
+          productId: 'p-zero',
+          batchCode: 'SP-1',
+          receivedDate: '2026-11-01',
+          expiryDate: '2027-11-01',
+          unitCostPaise: 8000,
+          initialQty: 10,
+          remainingQty: 5, // at reorderLevel, but 0 sales!
+          status: 'active',
+        },
+        {
+          id: 'b-pause-1',
+          productId: 'p-pause',
+          batchCode: 'YG-1',
+          receivedDate: '2026-12-10',
+          expiryDate: '2027-01-05', // +10d -> sells 10, 5 unsold (expiry risk)
+          unitCostPaise: 6000,
+          initialQty: 15,
+          remainingQty: 15,
+          status: 'active',
+        },
+      ],
+      latestBatchCostByProduct: new Map([
+        ['p-soon', { unitCostPaise: 4800, batchCode: 'MILK-LATEST', receivedDate: '2026-12-25' }],
+      ]),
+      salesByProduct: new Map([
+        ['p-soon', 30], // 1/day -> usable = 1, leadTime = 3 -> MUST reorder!
+        ['p-pause', 30], // 1/day -> usable = 10 >= leadTimeDemand (2) -> pause reorder due to expiry risk!
+      ]),
+      stockoutsByProduct: new Map(),
+    };
+
+    const result = computeStoreIntelligence(facts, {
+      todayIso: '2026-12-26',
+      lookbackDays: 30,
+      expiryHorizonDays: 14,
+    });
+
+    // Soon-to-expire stock triggers reorder using usableSellableQty = 1 and latest cost ₹48 (4800 paise)
+    const milkReorder = result.reorderSuggestions.find((r) => r.productId === 'p-soon');
+    assert.ok(milkReorder);
+    assert.equal(milkReorder.sellableQty, 10);
+    assert.equal(milkReorder.usableSellableQty, 1);
+    assert.equal(milkReorder.expiringSoonUnsoldQty, 9);
+    assert.equal(milkReorder.hasActiveExpiryRisk, true);
+    assert.equal(milkReorder.costEstimateSource, 'latest_batch_cost');
+    assert.equal(milkReorder.costReferenceBatchCode, 'MILK-LATEST');
+    // demandTarget = max(8, 1 * 14) = 14, recommended = 14 - 1 = 13 -> 13 * 4800 = 62400
+    assert.equal(milkReorder.recommendedOrderQty, 13);
+    assert.equal(milkReorder.estimatedOrderCostPaise, 62400);
+
+    // Zero-sales item must NOT auto-recommend purchase
+    assert.equal(result.reorderSuggestions.find((r) => r.productId === 'p-zero'), undefined);
+    assert.ok(result.skippedReorderReviews.find((s) => s.productId === 'p-zero'));
+
+    // Expiry-risk item with usable cover >= lead time pauses reorder
+    assert.equal(result.reorderSuggestions.find((r) => r.productId === 'p-pause'), undefined);
+    const paused = result.skippedReorderReviews.find((s) => s.productId === 'p-pause');
+    assert.ok(paused);
+    assert.match(paused.reason, /Paused/i);
+  });
+
+  it('uses observed history for new products, avoids false dead-stock, checks cost-floor vs MRP, and includes archived remaining stock', () => {
+    const facts = {
+      products: [
+        {
+          id: 'p-new',
+          sku: 'P-NEW',
+          name: 'New Oat Bar',
+          category: 'Snacks',
+          unit: 'bar',
+          mrpPaise: 5000,
+          sellingPricePaise: 6000, // anomalously above MRP!
+          reorderLevel: 2,
+          isPerishable: true,
+          isActive: true,
+          supplierId: null,
+          supplierName: null,
+          leadTimeDays: 2,
+        },
+        {
+          id: 'p-new-zero',
+          sku: 'P-NEW-0',
+          name: 'New Matcha Tin',
+          category: 'Beverages',
+          unit: 'tin',
+          mrpPaise: 50000,
+          sellingPricePaise: 45000,
+          reorderLevel: 2,
+          isPerishable: false,
+          isActive: true,
+          supplierId: null,
+          supplierName: null,
+          leadTimeDays: 2,
+        },
+        {
+          id: 'p-arch',
+          sku: 'P-ARCH',
+          name: 'Discontinued Juice',
+          category: 'Beverages',
+          unit: 'bottle',
+          mrpPaise: 10000,
+          sellingPricePaise: 8000,
+          reorderLevel: 5,
+          isPerishable: true,
+          isActive: false, // archived!
+          supplierId: null,
+          supplierName: null,
+          leadTimeDays: 2,
+        },
+      ],
+      batches: [
+        {
+          id: 'b-new',
+          productId: 'p-new',
+          batchCode: 'NEW-1',
+          receivedDate: '2026-12-24',
+          expiryDate: '2026-12-26', // expires today (0 days left)
+          unitCostPaise: 4000, // selling 6000 > MRP 5000 -> capped at MRP 5000 -> 20% max discount!
+          initialQty: 20,
+          remainingQty: 5,
+          status: 'active',
+        },
+        {
+          id: 'b-new-zero',
+          productId: 'p-new-zero',
+          batchCode: 'NEW-0',
+          receivedDate: '2026-12-24',
+          expiryDate: '2027-12-24',
+          unitCostPaise: 30000,
+          initialQty: 12,
+          remainingQty: 12,
+          status: 'active',
+        },
+        {
+          id: 'b-arch',
+          productId: 'p-arch',
+          batchCode: 'ARCH-1',
+          receivedDate: '2026-11-01',
+          expiryDate: '2026-12-20', // expired 6d ago
+          unitCostPaise: 6000,
+          initialQty: 10,
+          remainingQty: 4,
+          status: 'active',
+        },
+      ],
+      observationStartByProduct: new Map([
+        ['p-new', '2026-12-24'], // 3 days observed inclusive (24, 25, 26)
+        ['p-new-zero', '2026-12-24'], // 3 days observed -> insufficient history!
+        ['p-arch', '2026-11-01'],
+      ]),
+      salesByProduct: new Map([['p-new', 15]]), // 15 / 3 = 5/day (NOT 15/30 = 0.5/day!)
+      stockoutsByProduct: new Map(),
+    };
+
+    const result = computeStoreIntelligence(facts, {
+      todayIso: '2026-12-26',
+      lookbackDays: 30,
+      expiryHorizonDays: 14,
+    });
+
+    // New product velocity uses 3 observed days, not 30; same-day expiry flags full 5 qty; discount capped at MRP
+    const newItem = result.expiryItems.find((i) => i.batchId === 'b-new');
+    assert.ok(newItem);
+    assert.equal(newItem.observedDays, 3);
+    assert.equal(newItem.dailyVelocity, 5);
+    assert.equal(newItem.hasInsufficientHistory, true);
+    assert.equal(newItem.projectedUnsoldQty, 5);
+    assert.equal(newItem.sellingPriceExceedsMrp, true);
+    assert.equal(newItem.maxDiscountPctWithoutLoss, 20); // floor((5000 - 4000) / 5000 * 100)
+
+    // New zero-sales product is NOT misclassified as dead stock / overstock
+    assert.equal(result.overstockItems.find((o) => o.productId === 'p-new-zero'), undefined);
+
+    // Archived product with expired remaining stock IS visible in expiryItems, NOT in reorders
+    const archItem = result.expiryItems.find((i) => i.batchId === 'b-arch');
+    assert.ok(archItem);
+    assert.equal(archItem.productIsActive, false);
+    assert.equal(archItem.capitalAtRiskPaise, 24000);
+    assert.equal(result.reorderSuggestions.find((r) => r.productId === 'p-arch'), undefined);
+  });
+
+  it('computes accurate store-timezone UTC boundaries (Asia/Kolkata +05:30)', () => {
+    assert.equal(
+      getLocalDayStartUtcIso('2026-12-26', 'Asia/Kolkata'),
+      '2026-12-25T18:30:00.000Z'
+    );
+    assert.equal(
+      getLocalDayEndUtcIso('2026-12-26', 'Asia/Kolkata'),
+      '2026-12-26T18:29:59.999Z'
+    );
+  });
+
+  it('keeps NULL shelf_empty observations separate from confirmed missed units and enforces strict validation', async () => {
+    const beforeSales = Number(
+      (await dbClient.execute('SELECT COUNT(*) AS c FROM sales;')).rows[0].c
+    );
+    const beforeSaleItems = Number(
+      (await dbClient.execute('SELECT COUNT(*) AS c FROM sale_items;')).rows[0].c
+    );
+
+    // Reject invalid stockout combinations
+    for (const invalidPayload of [
+      { productId: sampleProductId, eventType: 'partial_fulfillment', requestedQty: 3, fulfilledQty: 0 },
+      { productId: sampleProductId, eventType: 'partial_fulfillment', requestedQty: 3, fulfilledQty: 3 },
+      { productId: sampleProductId, eventType: 'shelf_empty', requestedQty: 2, fulfilledQty: 0 },
+      { productId: sampleProductId, eventType: 'shelf_empty', fulfilledQty: 1 },
+      { productId: sampleProductId, eventType: 'customer_request', requestedQty: 3, fulfilledQty: 1 },
+    ]) {
+      assert.equal(
+        (
+          await fetch(`${baseUrl}/api/stockouts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Cookie: cashierCookie },
+            body: JSON.stringify(invalidPayload),
+          })
+        ).status,
+        400
+      );
+    }
+
+    // Strict query parameter validation
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/intelligence/expiry?lookbackDays=abc`, {
+          headers: { Cookie: ownerCookie },
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/intelligence/expiry?expiryHorizonDays=999`, {
+          headers: { Cookie: ownerCookie },
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/stockouts?dateFrom=2026-12-28&dateTo=2026-12-20`, {
+          headers: { Cookie: ownerCookie },
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/alerts?status=nonsense`, {
+          headers: { Cookie: ownerCookie },
+        })
+      ).status,
+      400
+    );
+
+    // Create product in Store C, archive it, and confirm stockout logging is rejected (400)
+    const archProdRes = await fetch(`${baseUrl}/api/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: storeCCookie },
+      body: JSON.stringify({
+        sku: 'ARCH-SO-1',
+        name: 'Archived Stockout Test',
+        category: 'Groceries',
+        unit: 'pcs',
+        mrpPaise: 5000,
+        sellingPricePaise: 4500,
+        reorderLevel: 5,
+      }),
+    });
+    assert.equal(archProdRes.status, 201);
+    const { product: archProd } = await archProdRes.json();
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/products/${archProd.id}/archive`, {
+          method: 'PATCH',
+          headers: { Cookie: storeCCookie },
+        })
+      ).status,
+      200
+    );
     assert.equal(
       (
         await fetch(`${baseUrl}/api/stockouts`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Cookie: cashierCookie },
+          headers: { 'Content-Type': 'application/json', Cookie: storeCCookie },
           body: JSON.stringify({
-            productId: sampleProductId,
-            eventType: 'partial_fulfillment',
-            requestedQty: 3,
-            fulfilledQty: 0,
+            productId: archProd.id,
+            eventType: 'shelf_empty',
           }),
         })
       ).status,
       400
     );
 
-    // Valid stockout logged by cashier
+    // Valid shelf_empty (requestedQty = null) in Store C must NOT add 1 unit of missed demand
+    const liveProdRes = await fetch(`${baseUrl}/api/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: storeCCookie },
+      body: JSON.stringify({
+        sku: 'SHELF-NULL-1',
+        name: 'Shelf Empty SKU',
+        category: 'Groceries',
+        unit: 'pcs',
+        mrpPaise: 5000,
+        sellingPricePaise: 4500,
+        reorderLevel: 5,
+      }),
+    });
+    const { product: liveProd } = await liveProdRes.json();
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/stockouts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: storeCCookie },
+          body: JSON.stringify({ productId: liveProd.id, eventType: 'shelf_empty' }),
+        })
+      ).status,
+      201
+    );
+    const cOverview = await (
+      await fetch(`${baseUrl}/api/intelligence/overview`, { headers: { Cookie: storeCCookie } })
+    ).json();
+    assert.equal(cOverview.summary.shelfEmptyObservationCount, 1);
+    assert.equal(cOverview.summary.confirmedMissedDemandQty, 0);
+
+    // Valid customer_request logged by cashier in demo store
     const okRes = await fetch(`${baseUrl}/api/stockouts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cashierCookie },
@@ -256,18 +745,28 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     assert.equal(event.requestedQty, 4);
 
     // Confirm sales and sale_items tables were NOT touched
-    assert.equal(Number((await dbClient.execute('SELECT COUNT(*) AS c FROM sales;')).rows[0].c), beforeSales);
-    assert.equal(Number((await dbClient.execute('SELECT COUNT(*) AS c FROM sale_items;')).rows[0].c), beforeSaleItems);
+    assert.equal(
+      Number((await dbClient.execute('SELECT COUNT(*) AS c FROM sales;')).rows[0].c),
+      beforeSales
+    );
+    assert.equal(
+      Number((await dbClient.execute('SELECT COUNT(*) AS c FROM sale_items;')).rows[0].c),
+      beforeSaleItems
+    );
   });
 
-  it('refreshes alerts idempotently, blocks cashier refresh, and ranks expiry risks by rupee capital', async () => {
+  it('refreshes alerts idempotently, blocks cashier refresh, ranks expiry risks by capital, and sorts alerts by severity + capital', async () => {
     assert.equal((await fetch(`${baseUrl}/api/alerts`)).status, 401);
     assert.equal(
-      (await fetch(`${baseUrl}/api/alerts/refresh`, { method: 'POST', headers: { Cookie: cashierCookie } })).status,
+      (
+        await fetch(`${baseUrl}/api/alerts/refresh`, {
+          method: 'POST',
+          headers: { Cookie: cashierCookie },
+        })
+      ).status,
       403
     );
 
-    // First refresh creates alerts
     const firstRes = await fetch(`${baseUrl}/api/alerts/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
@@ -277,7 +776,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     const firstBody = await firstRes.json();
     assert.ok(firstBody.createdCount > 0 || firstBody.updatedCount > 0);
 
-    // Second refresh must NOT duplicate alerts (createdCount === 0)
+    // Second refresh must NOT duplicate alerts
     const secondRes = await fetch(`${baseUrl}/api/alerts/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
@@ -286,10 +785,30 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     assert.equal(secondRes.status, 200);
     assert.equal((await secondRes.json()).createdCount, 0);
 
-    // Expiry intelligence returns items sorted by capitalAtRiskPaise descending
-    const expRes = await fetch(`${baseUrl}/api/intelligence/expiry?lookbackDays=30&expiryHorizonDays=14`, {
-      headers: { Cookie: ownerCookie },
-    });
+    // Alert listing sorts by severity ASC, then capitalAtRiskPaise DESC
+    const alertList = await (
+      await fetch(`${baseUrl}/api/alerts?status=open_and_ack&limit=50`, {
+        headers: { Cookie: ownerCookie },
+      })
+    ).json();
+    const sevOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+    for (let i = 1; i < alertList.items.length; i += 1) {
+      const prev = alertList.items[i - 1];
+      const curr = alertList.items[i];
+      if (prev.severity === curr.severity) {
+        const prevCap = Number(prev.metricsSnapshot?.capitalAtRiskPaise || 0);
+        const currCap = Number(curr.metricsSnapshot?.capitalAtRiskPaise || 0);
+        assert.ok(prevCap >= currCap);
+      } else {
+        assert.ok(sevOrder[prev.severity] < sevOrder[curr.severity]);
+      }
+    }
+
+    // Expiry intelligence returns items sorted by capitalAtRiskPaise DESC
+    const expRes = await fetch(
+      `${baseUrl}/api/intelligence/expiry?lookbackDays=30&expiryHorizonDays=14`,
+      { headers: { Cookie: ownerCookie } }
+    );
     assert.equal(expRes.status, 200);
     const expBody = await expRes.json();
     for (let i = 1; i < expBody.items.length; i += 1) {
@@ -297,7 +816,7 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     }
   });
 
-  it('records alert actions, updates status, and enforces cross-store isolation', async () => {
+  it('enforces cashier vs owner alert action permissions, terminal state guards, and cross-store isolation', async () => {
     const listRes = await fetch(`${baseUrl}/api/alerts?status=open&limit=5`, {
       headers: { Cookie: ownerCookie },
     });
@@ -305,18 +824,53 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     assert.ok(listBody.items.length > 0);
     const alertId = listBody.items[0].id;
 
-    // Acknowledge action
+    // Cashier is FORBIDDEN on all managerial action types
+    for (const deniedAction of [
+      'snoozed',
+      'marked_discount',
+      'created_purchase_order',
+      'wrote_off_expired',
+      'dismissed',
+    ]) {
+      const res = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cashierCookie },
+        body: JSON.stringify({ actionType: deniedAction }),
+      });
+      assert.equal(res.status, 403, `Expected cashier 403 for ${deniedAction}`);
+    }
+
+    // Cashier IS allowed informational actions: note_added and acknowledged
+    const noteRes = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cashierCookie },
+      body: JSON.stringify({ actionType: 'note_added', notes: 'Checked front shelf' }),
+    });
+    assert.equal(noteRes.status, 200);
+
     const ackRes = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
-      body: JSON.stringify({ actionType: 'acknowledged', notes: 'Will review during closing' }),
+      headers: { 'Content-Type': 'application/json', Cookie: cashierCookie },
+      body: JSON.stringify({ actionType: 'acknowledged', notes: 'Flagged for owner' }),
     });
     assert.equal(ackRes.status, 200);
     const ackBody = await ackRes.json();
     assert.equal(ackBody.alert.status, 'acknowledged');
-    assert.equal(ackBody.actions.length, 1);
+    assert.equal(ackBody.actions.length, 2);
 
-    // Mark discount resolves the alert
+    // Duplicate acknowledge blocked (409)
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+          body: JSON.stringify({ actionType: 'acknowledged' }),
+        })
+      ).status,
+      409
+    );
+
+    // Owner resolves alert with marked_discount
     const resRes = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
@@ -326,7 +880,31 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
     const resBody = await resRes.json();
     assert.equal(resBody.alert.status, 'resolved');
     assert.ok(resBody.alert.resolvedAt);
-    assert.equal(resBody.actions.length, 2);
+    assert.equal(resBody.actions.length, 3);
+
+    // Terminal state guard: cannot dismiss an already-resolved alert (409)
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+          body: JSON.stringify({ actionType: 'dismissed' }),
+        })
+      ).status,
+      409
+    );
+
+    // Audit note IS still allowed on resolved alerts
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: ownerCookie },
+          body: JSON.stringify({ actionType: 'note_added', notes: 'Post-resolution note' }),
+        })
+      ).status,
+      200
+    );
 
     // Cross-store isolation checks
     const bAlerts = await (
@@ -343,15 +921,172 @@ describe('KiranaIQ Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts', (
       (await fetch(`${baseUrl}/api/alerts/${alertId}`, { headers: { Cookie: storeBCookie } })).status,
       404
     );
+  });
+
+  it('auto-resolves cleared alerts, suppresses immediate dismissed re-creation, and updates live after sale/purchase', async () => {
+    const todayIso = getTodayIsoDate('Asia/Kolkata');
+
+    // Register isolated Store D
+    const regD = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Store D Owner',
+        storeName: 'Store D Lifecycle',
+        email: 'owner-int@stored.local',
+        password: 'StoreDPassword123!',
+      }),
+    });
+    assert.equal(regD.status, 201);
+    const storeDCookie = regD.headers.get('set-cookie').split(';')[0];
+
+    // Create supplier & perishable product
+    const supRes = await fetch(`${baseUrl}/api/suppliers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+      body: JSON.stringify({ name: 'Dairy Sup', leadTimeDays: 1 }),
+    });
+    const { supplier } = await supRes.json();
+
+    const prodRes = await fetch(`${baseUrl}/api/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+      body: JSON.stringify({
+        sku: 'LIFE-PAN-1',
+        name: 'Lifecycle Paneer',
+        category: 'Dairy',
+        unit: 'pack',
+        mrpPaise: 10000,
+        sellingPricePaise: 10000,
+        reorderLevel: 2,
+        isPerishable: true,
+        defaultSupplierId: supplier.id,
+      }),
+    });
+    const { product } = await prodRes.json();
+
+    // Receive batch expiring in 2 days via Purchases API
+    const purRes = await fetch(`${baseUrl}/api/purchases`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+      body: JSON.stringify({
+        supplierId: supplier.id,
+        purchasedAt: todayIso,
+        items: [
+          {
+            productId: product.id,
+            batchCode: 'LC-B1',
+            expiryDate: addDaysIso(todayIso, 2),
+            quantity: 5,
+            unitCostPaise: 6000,
+          },
+        ],
+      }),
+    });
+    assert.equal(purRes.status, 201);
+
+    // Refresh creates expiry_risk alert for LC-B1
+    const r1 = await (
+      await fetch(`${baseUrl}/api/alerts/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+        body: JSON.stringify({ lookbackDays: 30, expiryHorizonDays: 14 }),
+      })
+    ).json();
+    assert.equal(r1.createdCount, 1);
+
+    // Sell all 5 units via POS -> batch LC-B1 is depleted!
+    const saleRes = await fetch(`${baseUrl}/api/sales`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+      body: JSON.stringify({
+        paymentMethod: 'cash',
+        items: [{ productId: product.id, quantity: 5 }],
+      }),
+    });
+    assert.equal(saleRes.status, 201);
+
+    // Refresh auto-resolves the expiry_risk alert with an audit note!
+    const r2 = await (
+      await fetch(`${baseUrl}/api/alerts/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+        body: JSON.stringify({ lookbackDays: 30, expiryHorizonDays: 14 }),
+      })
+    ).json();
+    assert.equal(r2.autoResolvedCount, 1);
+
+    const resolvedList = await (
+      await fetch(`${baseUrl}/api/alerts?status=resolved&alertType=expiry_risk`, {
+        headers: { Cookie: storeDCookie },
+      })
+    ).json();
+    assert.equal(resolvedList.items.length, 1);
+    const resolvedDetail = await (
+      await fetch(`${baseUrl}/api/alerts/${resolvedList.items[0].id}`, {
+        headers: { Cookie: storeDCookie },
+      })
+    ).json();
+    assert.ok(resolvedDetail.actions.some((a) => /Auto-resolved/i.test(a.notes || '')));
+
+    // Receive a second near-expiry batch LC-B2 -> new expiry_risk alert created
     assert.equal(
       (
-        await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+        await fetch(`${baseUrl}/api/purchases`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Cookie: storeBCookie },
-          body: JSON.stringify({ actionType: 'dismissed' }),
+          headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+          body: JSON.stringify({
+            supplierId: supplier.id,
+            purchasedAt: todayIso,
+            items: [
+              {
+                productId: product.id,
+                batchCode: 'LC-B2',
+                expiryDate: addDaysIso(todayIso, 2),
+                quantity: 14, // dailyVelocity is now 5/d (5 sold / 1 observed day) -> 10 expected in 2d -> 4 projected unsold!
+                unitCostPaise: 6000,
+              },
+            ],
+          }),
         })
       ).status,
-      404
+      201
     );
+    const r3 = await (
+      await fetch(`${baseUrl}/api/alerts/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+        body: JSON.stringify({ lookbackDays: 30, expiryHorizonDays: 14 }),
+      })
+    ).json();
+    assert.equal(r3.createdCount, 1);
+
+    // Dismiss LC-B2 alert, then refresh again -> suppressedCount = 1, createdCount = 0!
+    const openB2 = await (
+      await fetch(`${baseUrl}/api/alerts?status=open&alertType=expiry_risk`, {
+        headers: { Cookie: storeDCookie },
+      })
+    ).json();
+    assert.equal(openB2.items.length, 1);
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/alerts/${openB2.items[0].id}/actions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+          body: JSON.stringify({ actionType: 'dismissed', notes: 'Handling offline' }),
+        })
+      ).status,
+      200
+    );
+
+    const r4 = await (
+      await fetch(`${baseUrl}/api/alerts/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: storeDCookie },
+        body: JSON.stringify({ lookbackDays: 30, expiryHorizonDays: 14 }),
+      })
+    ).json();
+    assert.equal(r4.createdCount, 0);
+    assert.equal(r4.suppressedCount, 1);
   });
 });

@@ -38,8 +38,8 @@ export default function ExpiryIntelligencePage() {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Expiry Intelligence</h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Batches ranked by estimated <strong>₹ Capital at Risk</strong> using sales velocity and
-            purchase cost-floor discount guidance.
+            Active and archived remaining batches ranked by cumulative FEFO{' '}
+            <strong>₹ Capital at Risk</strong> and purchase cost-floor discount guidance.
           </p>
         </div>
 
@@ -111,14 +111,14 @@ export default function ExpiryIntelligencePage() {
       <Card bodyClassName="p-0 overflow-hidden">
         {loading ? (
           <div className="p-6">
-            <LoadingState label="Computing expiry exposure..." />
+            <LoadingState label="Computing FEFO expiry exposure..." />
           </div>
         ) : !data || data.items.length === 0 ? (
           <div className="p-6">
             <EmptyState
               icon={CalendarClock}
               title="No expired or at-risk batches in this window"
-              description={`No active batch is projected to leave unsold stock within the next ${expiryHorizonDays} days at current ${lookbackDays}-day velocity.`}
+              description={`No active or archived batch is projected to leave unsold stock within the next ${expiryHorizonDays} days at current velocity.`}
             />
           </div>
         ) : (
@@ -131,7 +131,9 @@ export default function ExpiryIntelligencePage() {
                   <th className="px-4 py-3 font-medium text-right whitespace-nowrap">Remaining</th>
                   <th className="px-4 py-3 font-medium text-right whitespace-nowrap">Velocity/d</th>
                   <th className="px-4 py-3 font-medium text-right whitespace-nowrap">Proj. Unsold</th>
-                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap">Capital at Risk</th>
+                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap">
+                    Capital at Risk
+                  </th>
                   <th className="px-4 py-3 font-medium whitespace-nowrap">Cost-Floor Discount</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                 </tr>
@@ -140,7 +142,12 @@ export default function ExpiryIntelligencePage() {
                 {data.items.map((item) => (
                   <tr key={item.batchId} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">{item.productName}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-medium text-slate-900">{item.productName}</p>
+                        {item.productIsActive === false && (
+                          <StatusBadge variant="neutral">Archived</StatusBadge>
+                        )}
+                      </div>
                       <p className="font-mono text-[11px] text-slate-500">
                         {item.productSku} • Batch {item.batchCode}
                       </p>
@@ -150,6 +157,8 @@ export default function ExpiryIntelligencePage() {
                       <p className="text-[11px] text-slate-500">
                         {item.daysUntilExpiry < 0
                           ? `${Math.abs(item.daysUntilExpiry)}d ago`
+                          : item.daysUntilExpiry === 0
+                          ? 'Expires today'
                           : `${item.daysUntilExpiry}d left`}
                       </p>
                     </td>
@@ -157,7 +166,12 @@ export default function ExpiryIntelligencePage() {
                       {item.remainingQty} {item.productUnit}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap text-slate-600">
-                      {item.dailyVelocity}
+                      <p>{item.dailyVelocity}</p>
+                      {item.hasInsufficientHistory && (
+                        <p className="text-[10px] text-amber-700 font-medium">
+                          {item.observedDays}d obs (low history)
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap font-medium text-slate-900">
                       {item.projectedUnsoldQty} {item.productUnit}
@@ -169,10 +183,15 @@ export default function ExpiryIntelligencePage() {
                       {item.riskCategory === 'expired' ? (
                         <span className="text-rose-600 font-medium">Write off</span>
                       ) : item.maxDiscountPctWithoutLoss > 0 ? (
-                        <span className="text-emerald-700 font-medium">
-                          Up to {item.maxDiscountPctWithoutLoss}% (floor{' '}
-                          {formatPaiseToInr(item.unitCostPaise)})
-                        </span>
+                        <div>
+                          <span className="text-emerald-700 font-medium">
+                            Up to {item.maxDiscountPctWithoutLoss}% (floor{' '}
+                            {formatPaiseToInr(item.unitCostPaise)})
+                          </span>
+                          {item.sellingPriceExceedsMrp && (
+                            <p className="text-[10px] text-amber-700">Capped at MRP</p>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-slate-500">No margin buffer</span>
                       )}
@@ -195,8 +214,9 @@ export default function ExpiryIntelligencePage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <p>
-          Note: Projections assume recent daily sales velocity remains constant and use batch
-          purchase cost only.
+          Note: Projections consume demand in FEFO order using observed history (not full window
+          for new SKUs). Cost-floor discounts use batch purchase cost only and exclude overhead or
+          spoilage handling.
         </p>
         <Link
           to="/inventory"

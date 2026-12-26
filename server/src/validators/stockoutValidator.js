@@ -10,22 +10,62 @@ function isValidIsoDate(value) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function parsePositiveInt(raw, fallback, { min = 1, max = 100 } = {}) {
+function parseStrictInt(raw, fieldName, fallback, { min = 1, max = 100 } = {}, details) {
   if (raw === undefined || raw === null || raw === '') return fallback;
-  const num = Number.parseInt(String(raw), 10);
-  if (!Number.isFinite(num) || num < min) return fallback;
-  return Math.min(num, max);
+  const str = String(raw).trim();
+  if (!/^-?\d+$/.test(str)) {
+    details[fieldName] = `${fieldName} must be an integer between ${min} and ${max}.`;
+    return fallback;
+  }
+  const num = Number.parseInt(str, 10);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    details[fieldName] = `${fieldName} must be between ${min} and ${max}.`;
+    return fallback;
+  }
+  return num;
 }
 
 export function validateStockoutListQuery(query = {}) {
+  const details = {};
   const productId = typeof query.productId === 'string' ? query.productId.trim() : '';
-  const rawType = typeof query.eventType === 'string' ? query.eventType.trim() : '';
-  const eventType = ALLOWED_EVENT_TYPES.has(rawType) ? rawType : '';
-  const dateFrom = isValidIsoDate(query.dateFrom) ? query.dateFrom : '';
-  const dateTo = isValidIsoDate(query.dateTo) ? query.dateTo : '';
-  const page = parsePositiveInt(query.page, 1, { min: 1, max: 10000 });
-  const limit = parsePositiveInt(query.limit, 15, { min: 1, max: 100 });
-  return { productId, eventType, dateFrom, dateTo, page, limit };
+
+  const rawType =
+    query.eventType === undefined || query.eventType === null ? '' : String(query.eventType).trim();
+  if (rawType && !ALLOWED_EVENT_TYPES.has(rawType)) {
+    details.eventType = 'Invalid eventType filter.';
+  }
+
+  const rawFrom =
+    query.dateFrom === undefined || query.dateFrom === null ? '' : String(query.dateFrom).trim();
+  if (rawFrom && !isValidIsoDate(rawFrom)) {
+    details.dateFrom = 'dateFrom must be a valid YYYY-MM-DD date.';
+  }
+
+  const rawTo =
+    query.dateTo === undefined || query.dateTo === null ? '' : String(query.dateTo).trim();
+  if (rawTo && !isValidIsoDate(rawTo)) {
+    details.dateTo = 'dateTo must be a valid YYYY-MM-DD date.';
+  }
+
+  if (rawFrom && rawTo && !details.dateFrom && !details.dateTo && rawFrom > rawTo) {
+    details.dateRange = 'dateFrom cannot be after dateTo.';
+  }
+
+  const page = parseStrictInt(query.page, 'page', 1, { min: 1, max: 10000 }, details);
+  const limit = parseStrictInt(query.limit, 'limit', 15, { min: 1, max: 100 }, details);
+
+  if (Object.keys(details).length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid stockout query parameters.', details);
+  }
+
+  return {
+    productId,
+    eventType: rawType,
+    dateFrom: rawFrom,
+    dateTo: rawTo,
+    page,
+    limit,
+  };
 }
 
 export function validateCreateStockoutInput(body) {
@@ -66,9 +106,30 @@ export function validateCreateStockoutInput(body) {
     details.eventType =
       'Event type must be customer_request, shelf_empty, or partial_fulfillment.';
   }
-  if (eventType === 'partial_fulfillment' && fulfilledQty <= 0) {
-    details.fulfilledQty = 'Partial fulfillment must have fulfilled quantity > 0.';
+
+  if (eventType === 'shelf_empty') {
+    if (fulfilledQty > 0) {
+      details.fulfilledQty = 'Shelf-empty observations cannot have fulfilled quantity > 0.';
+    }
+    if (requestedQty !== null) {
+      details.requestedQty =
+        'Use customer_request or partial_fulfillment when a customer requested a specific quantity.';
+    }
   }
+
+  if (eventType === 'customer_request' && fulfilledQty > 0) {
+    details.fulfilledQty = 'Use partial_fulfillment when part of a customer request was fulfilled.';
+  }
+
+  if (eventType === 'partial_fulfillment') {
+    if (fulfilledQty <= 0) {
+      details.fulfilledQty = 'Partial fulfillment must have fulfilled quantity > 0.';
+    }
+    if (requestedQty !== null && fulfilledQty >= requestedQty) {
+      details.fulfilledQty = 'Fulfilled quantity must be less than requested quantity for partial fulfillment.';
+    }
+  }
+
   if (requestedQty !== null && fulfilledQty > requestedQty) {
     details.fulfilledQty = 'Fulfilled quantity cannot exceed requested quantity.';
   }
