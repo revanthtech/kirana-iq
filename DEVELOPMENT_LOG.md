@@ -4,6 +4,31 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Gemini Response Latency Optimization (`gemini-3.8-flash`)
+
+**Context:** Live staging probes against `https://kiranaiq-api-rv3g.onrender.com` with `GEMINI_MODEL=gemini-3.8-flash` (after commit `c664118` replaced retired `gemini-2.5-flash`) stopped returning HTTP `404` and instead timed out consistently at `15,000 ms` (`17,666 ms` and `17,109 ms` total, falling back cleanly to `deterministic_fallback`).
+
+**Root causes identified (verified against Google's official Gemini 3.8 Flash docs):**
+1. **Unsupported `temperature` & default `MEDIUM` thinking:** `gemini-3.8-flash` defaults to `MEDIUM` internal thinking and deprecates/rejects sampling params (`temperature`, `top_p`, `top_k`). Sending `temperature: 0.2` without `thinkingConfig` increased latency / risked validation errors.
+2. **Tight timeout (`15000 ms`):** `GEMINI_TIMEOUT_MS` default was `15,000 ms`, too tight for Gemini 3.x thinking models on cold routes.
+3. **Duplicate DB queries in `buildStoreAiContext()`:** Calling `getIntelligenceOverview`, `getAnalyticsOverview`, `getProductAndCategoryAnalytics`, and `getOperationsAnalytics` independently executed **31 SQL queries** (`fetchStoreIntelligenceFacts` 3×, `fetchSaleLinesInRange` 2× per period, `fetchStockoutEventsInRange` 2×, unused `fetchStoreCategories` 1×) and recomputed store intelligence 3× per `/api/ai/ask` request (~2.1–2.6s overhead against remote Turso).
+
+**Changes made:**
+- `server/src/services/aiService.js`:
+  - Added `buildGeminiGenerationConfig(model)`: for Gemini 3.x models sends `thinkingConfig: { thinkingLevel: 'LOW' }` (lowest supported level on `gemini-3.8-flash`; `MINIMAL` is rejected with `400`, no `thinkingBudget` mixed in), omits `temperature`, and preserves `maxOutputTokens: 700`. For non-Gemini-3 models keeps `temperature: 0.2` and omits `thinkingConfig`.
+  - Deduplicated `buildStoreAiContext()` by fetching each dataset once in parallel and sharing `intelComputed` + preloaded rows across the 4 services (**31 → 15 SQL queries, −51.6%**), preserving identical business metrics.
+  - Improved timeout & `MAX_TOKENS` diagnostics in `fallbackReason` (includes actual `timeoutMs` threshold).
+- `server/src/services/intelligenceService.js` & `server/src/services/analyticsService.js`: Added optional `preloaded` parameter on `getIntelligenceOverview`, `getAnalyticsOverview`, `getProductAndCategoryAnalytics`, and `getOperationsAnalytics`, and exported `resolveAnalyticsDateRanges` (zero breaking changes).
+- `server/src/config/env.js`, `render.yaml`, `.env.example`, `server/.env.example`, `docs/DEPLOYMENT_GUIDE.md`: Raised default `GEMINI_TIMEOUT_MS` from `15000` to `30000` ms.
+- `server/test/ai.test.js`: Added unit/integration tests for `env.geminiTimeoutMs === 30000`, `buildGeminiGenerationConfig()` (Gemini 3 vs legacy), `thinkingConfig.thinkingLevel === 'LOW'` / omitted `temperature` on live request payload, exact **15-query** cap in `buildStoreAiContext()`, `timeout` diagnostic message, and `MAX_TOKENS` empty-response fallback.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run test`: **PASS** (`76/76`, `0` failed, 10 suites, `13370.8799ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `2530 modules`, initial `index-DHnmIgXa.js 298.71 kB` / `94.38 kB` gzip, **0 warnings**, `25.22s`).
+- **Live Gemini text generation:** **NOT YET VERIFIED** — pending Render redeploy with `GEMINI_TIMEOUT_MS=30000` and commit pushed to `origin main`.
+
+---
+
 ## 2026-12-26 — Phase 9: Deployment Preparation (`0.9.3`)
 
 **Goal:** Audit Render, Turso, migrations, env vars, and security; fix concrete deployment blockers; add staging preflight tooling & runbook; verify tests and build.

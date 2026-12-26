@@ -121,7 +121,7 @@ export const env = {
   demoAdminPassword: process.env.DEMO_ADMIN_PASSWORD || '',
   geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
   geminiModel: (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim(),
-  geminiTimeoutMs: parsePositiveInt(process.env.GEMINI_TIMEOUT_MS, 15000, {
+  geminiTimeoutMs: parsePositiveInt(process.env.GEMINI_TIMEOUT_MS, 30000, {
     min: 2000,
     max: 60000,
   }),

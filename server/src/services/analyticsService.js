@@ -77,7 +77,7 @@ function getBucketKey(localIsoDate, granularity) {
   return localIsoDate;
 }
 
-function resolveDateRanges(query, timeZone) {
+export function resolveAnalyticsDateRanges(query, timeZone) {
   const todayIso = getTodayIsoDate(timeZone);
   let dateFrom;
   let dateTo;
@@ -369,8 +369,9 @@ function buildComparison(current, previous) {
   };
 }
 
-export async function getAnalyticsOverview(db, auth, query) {
-  const ranges = resolveDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
+export async function getAnalyticsOverview(db, auth, query, preloaded = {}) {
+  const ranges =
+    preloaded.ranges ?? resolveAnalyticsDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
   const [
     categories,
     currHeaders,
@@ -379,18 +380,23 @@ export async function getAnalyticsOverview(db, auth, query) {
     prevLines,
     stockoutRows,
   ] = await Promise.all([
-    fetchStoreCategories(db, auth.storeId),
-    fetchSalesHeadersInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
-    fetchSaleLinesInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
-    fetchSalesHeadersInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
-    fetchSaleLinesInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
-    fetchStockoutEventsInRange(
-      db,
-      auth.storeId,
-      ranges.startUtcIso,
-      ranges.endUtcIso,
-      query.category
-    ),
+    preloaded.categories ?? fetchStoreCategories(db, auth.storeId),
+    preloaded.currHeaders ??
+      fetchSalesHeadersInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    preloaded.currLines ??
+      fetchSaleLinesInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    preloaded.prevHeaders ??
+      fetchSalesHeadersInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
+    preloaded.prevLines ??
+      fetchSaleLinesInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
+    preloaded.stockoutRows ??
+      fetchStockoutEventsInRange(
+        db,
+        auth.storeId,
+        ranges.startUtcIso,
+        ranges.endUtcIso,
+        query.category
+      ),
   ]);
 
   const current = aggregatePeriodAnalytics(currHeaders, currLines, {
@@ -458,12 +464,16 @@ export async function getAnalyticsOverview(db, auth, query) {
   };
 }
 
-export async function getProductAndCategoryAnalytics(db, auth, query) {
-  const ranges = resolveDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
+export async function getProductAndCategoryAnalytics(db, auth, query, preloaded = {}) {
+  const ranges =
+    preloaded.ranges ?? resolveAnalyticsDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
   const [currLines, prevLines, intelFacts] = await Promise.all([
-    fetchSaleLinesInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
-    fetchSaleLinesInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
-    fetchStoreIntelligenceFacts(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    preloaded.currLines ??
+      fetchSaleLinesInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    preloaded.prevLines ??
+      fetchSaleLinesInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
+    preloaded.intelFacts ??
+      fetchStoreIntelligenceFacts(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
   ]);
 
   const currAgg = aggregatePeriodAnalytics([], currLines, {
@@ -562,11 +572,13 @@ export async function getProductAndCategoryAnalytics(db, auth, query) {
     .slice(0, 10);
 
   // Slow-moving products from Phase 6.1 intelligence (respects observed history & excludes expired/quarantined)
-  const intel = computeStoreIntelligence(intelFacts, {
-    todayIso: ranges.todayIso,
-    lookbackDays: Math.max(7, Math.min(90, ranges.periodDays)),
-    expiryHorizonDays: 14,
-  });
+  const intel =
+    preloaded.intelComputed ??
+    computeStoreIntelligence(intelFacts, {
+      todayIso: ranges.todayIso,
+      lookbackDays: Math.max(7, Math.min(90, ranges.periodDays)),
+      expiryHorizonDays: 14,
+    });
   const slowMoving = intel.overstockItems
     .filter((o) => {
       if (!query.category) return true;
@@ -633,7 +645,7 @@ export async function getProductDrilldown(db, auth, productId, query) {
     throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
   }
 
-  const ranges = resolveDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
+  const ranges = resolveAnalyticsDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
   const [currLines, prevLines, batches, stockouts] = await Promise.all([
     fetchSaleLinesInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
     fetchSaleLinesInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
@@ -730,8 +742,9 @@ export async function getProductDrilldown(db, auth, productId, query) {
   };
 }
 
-export async function getOperationsAnalytics(db, auth, query) {
-  const ranges = resolveDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
+export async function getOperationsAnalytics(db, auth, query, preloaded = {}) {
+  const ranges =
+    preloaded.ranges ?? resolveAnalyticsDateRanges(query, auth.store?.timezone || 'Asia/Kolkata');
   const [
     inventoryVal,
     movements,
@@ -740,39 +753,47 @@ export async function getOperationsAnalytics(db, auth, query) {
     stockoutEvents,
     intelFacts,
   ] = await Promise.all([
-    fetchInventoryValuationSummary(db, auth.storeId, ranges.todayIso, query.category),
-    fetchStockMovementsInRange(
-      db,
-      auth.storeId,
-      ranges.startUtcIso,
-      ranges.endUtcIso,
-      query.category
-    ),
-    fetchPurchaseHeadersInRange(db, auth.storeId, ranges.dateFrom, ranges.dateTo),
-    fetchPurchaseItemsInRange(
-      db,
-      auth.storeId,
-      ranges.dateFrom,
-      ranges.dateTo,
-      query.category
-    ),
-    fetchStockoutEventsInRange(
-      db,
-      auth.storeId,
-      ranges.startUtcIso,
-      ranges.endUtcIso,
-      query.category
-    ),
-    fetchStoreIntelligenceFacts(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    preloaded.inventoryVal ??
+      fetchInventoryValuationSummary(db, auth.storeId, ranges.todayIso, query.category),
+    preloaded.movements ??
+      fetchStockMovementsInRange(
+        db,
+        auth.storeId,
+        ranges.startUtcIso,
+        ranges.endUtcIso,
+        query.category
+      ),
+    preloaded.purchaseHeaders ??
+      fetchPurchaseHeadersInRange(db, auth.storeId, ranges.dateFrom, ranges.dateTo),
+    preloaded.purchaseItems ??
+      fetchPurchaseItemsInRange(
+        db,
+        auth.storeId,
+        ranges.dateFrom,
+        ranges.dateTo,
+        query.category
+      ),
+    preloaded.stockoutEvents ??
+      fetchStockoutEventsInRange(
+        db,
+        auth.storeId,
+        ranges.startUtcIso,
+        ranges.endUtcIso,
+        query.category
+      ),
+    preloaded.intelFacts ??
+      fetchStoreIntelligenceFacts(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
   ]);
 
   // Reuse Phase 6.1 deterministic intelligence engine for Capital-at-Risk & Reorder counts
   const lookbackForIntel = Math.max(7, Math.min(90, ranges.periodDays));
-  const intel = computeStoreIntelligence(intelFacts, {
-    todayIso: ranges.todayIso,
-    lookbackDays: lookbackForIntel,
-    expiryHorizonDays: 14,
-  });
+  const intel =
+    preloaded.intelComputed ??
+    computeStoreIntelligence(intelFacts, {
+      todayIso: ranges.todayIso,
+      lookbackDays: lookbackForIntel,
+      expiryHorizonDays: 14,
+    });
 
   // Daily stock movement trends & expiry write-off totals
   const movementMap = new Map();

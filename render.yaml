@@ -35,7 +35,7 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: GEMINI_TIMEOUT_MS
-        value: "15000"
+        value: "30000"
 
   - type: web
     name: kiranaiq-web

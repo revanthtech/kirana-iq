@@ -1,13 +1,51 @@
 import { env } from '../config/env.js';
-import { getIntelligenceOverview } from './intelligenceService.js';
 import {
+  computeStoreIntelligence,
+  getIntelligenceOverview,
+} from './intelligenceService.js';
+import {
+  resolveAnalyticsDateRanges,
   getAnalyticsOverview,
   getProductAndCategoryAnalytics,
   getOperationsAnalytics,
 } from './analyticsService.js';
+import { fetchStoreIntelligenceFacts } from '../repositories/intelligenceQueryRepository.js';
+import {
+  fetchSalesHeadersInRange,
+  fetchSaleLinesInRange,
+  fetchInventoryValuationSummary,
+  fetchStockMovementsInRange,
+  fetchPurchaseHeadersInRange,
+  fetchPurchaseItemsInRange,
+  fetchStockoutEventsInRange,
+} from '../repositories/analyticsRepository.js';
 
 export const MAX_AI_RESPONSE_CHARS = 4000;
+export const AI_MAX_OUTPUT_TOKENS = 700;
 const RANGE_TO_DAYS = { '7d': 7, '30d': 30, '90d': 90 };
+
+/**
+ * Builds model-safe generationConfig using Google's documented REST parameters.
+ * - Gemini 3.x (including gemini-3.8-flash): uses thinkingConfig.thinkingLevel = "LOW"
+ *   for lowest supported latency (MINIMAL is rejected on gemini-3.8-flash) and omits
+ *   unsupported/deprecated sampling params like temperature/top_p/top_k.
+ * - Non-Gemini-3 models: retains temperature: 0.2 and omits thinkingConfig.
+ */
+export function buildGeminiGenerationConfig(model) {
+  const isGemini3 = /^gemini-3/i.test(String(model || '').trim());
+  if (isGemini3) {
+    return {
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+      thinkingConfig: {
+        thinkingLevel: 'LOW',
+      },
+    };
+  }
+  return {
+    temperature: 0.2,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+  };
+}
 
 function fmtInr(paise) {
   return `₹${(Number(paise || 0) / 100).toFixed(2)}`;
@@ -32,12 +70,74 @@ function sanitizeLabel(text, maxLen = 80) {
 export async function buildStoreAiContext(db, auth, range = '30d') {
   const lookbackDays = RANGE_TO_DAYS[range] || 30;
   const query = { range, dateFrom: '', dateTo: '', category: '', granularity: 'auto' };
+  const timeZone = auth.store?.timezone || 'Asia/Kolkata';
+  const ranges = resolveAnalyticsDateRanges(query, timeZone);
+
+  // Fetch each underlying dataset exactly once in parallel (reduces 31 SQL queries -> 15
+  // and avoids recomputing store intelligence 3x per question while preserving identical data).
+  const [
+    intelFacts,
+    currHeaders,
+    currLines,
+    prevHeaders,
+    prevLines,
+    stockoutRows,
+    inventoryVal,
+    movements,
+    purchaseHeaders,
+    purchaseItems,
+  ] = await Promise.all([
+    fetchStoreIntelligenceFacts(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    fetchSalesHeadersInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    fetchSaleLinesInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso),
+    fetchSalesHeadersInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
+    fetchSaleLinesInRange(db, auth.storeId, ranges.prevStartUtcIso, ranges.prevEndUtcIso),
+    fetchStockoutEventsInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso, ''),
+    fetchInventoryValuationSummary(db, auth.storeId, ranges.todayIso, ''),
+    fetchStockMovementsInRange(db, auth.storeId, ranges.startUtcIso, ranges.endUtcIso, ''),
+    fetchPurchaseHeadersInRange(db, auth.storeId, ranges.dateFrom, ranges.dateTo),
+    fetchPurchaseItemsInRange(db, auth.storeId, ranges.dateFrom, ranges.dateTo, ''),
+  ]);
+
+  const intelComputed = computeStoreIntelligence(intelFacts, {
+    todayIso: ranges.todayIso,
+    lookbackDays,
+    expiryHorizonDays: 14,
+  });
 
   const [intel, salesOv, prodCat, ops] = await Promise.all([
-    getIntelligenceOverview(db, auth, { lookbackDays, expiryHorizonDays: 14 }),
-    getAnalyticsOverview(db, auth, query),
-    getProductAndCategoryAnalytics(db, auth, query),
-    getOperationsAnalytics(db, auth, query),
+    getIntelligenceOverview(
+      db,
+      auth,
+      { lookbackDays, expiryHorizonDays: 14 },
+      { facts: intelFacts, computed: intelComputed }
+    ),
+    getAnalyticsOverview(db, auth, query, {
+      ranges,
+      categories: [],
+      currHeaders,
+      currLines,
+      prevHeaders,
+      prevLines,
+      stockoutRows,
+    }),
+    getProductAndCategoryAnalytics(db, auth, query, {
+      ranges,
+      currLines,
+      prevLines,
+      intelFacts,
+      intelComputed,
+    }),
+    getOperationsAnalytics(db, auth, query, {
+      ranges,
+      inventoryVal,
+      movements,
+      purchaseHeaders,
+      purchaseItems,
+      stockoutEvents: stockoutRows,
+      intelFacts,
+      intelComputed,
+    }),
   ]);
 
   const generatedAt = new Date().toISOString();
@@ -364,10 +464,7 @@ export async function askBusinessAssistant(
           ...historyLines,
           { role: 'user', parts: [{ text: userPayload }] },
         ],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 700,
-        },
+        generationConfig: buildGeminiGenerationConfig(model),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -412,11 +509,12 @@ export async function askBusinessAssistant(
       .trim();
 
     if (!text) {
-      return finalize(
-        buildDeterministicFallbackAnswer(input.question, ctx),
-        'deterministic_fallback',
-        'Gemini returned an empty response; returned deterministic summary instead.'
-      );
+      const finishReason = data?.candidates?.[0]?.finishReason;
+      const reason =
+        finishReason === 'MAX_TOKENS'
+          ? 'Gemini hit the output token limit before producing text; returned deterministic summary instead.'
+          : 'Gemini returned an empty response; returned deterministic summary instead.';
+      return finalize(buildDeterministicFallbackAnswer(input.question, ctx), 'deterministic_fallback', reason);
     }
 
     return finalize(text, 'gemini', null);
@@ -426,7 +524,7 @@ export async function askBusinessAssistant(
       buildDeterministicFallbackAnswer(input.question, ctx),
       'deterministic_fallback',
       isTimeout
-        ? 'Gemini API request timed out; returned deterministic summary instead.'
+        ? `Gemini API request timed out after ${timeoutMs}ms; returned deterministic summary instead.`
         : 'Gemini API unavailable; returned deterministic summary instead.'
     );
   }

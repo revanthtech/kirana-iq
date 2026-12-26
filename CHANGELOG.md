@@ -5,8 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Changed / Optimized (Gemini Response Latency Optimization)
+- Configured model-safe `buildGeminiGenerationConfig(model)` in `server/src/services/aiService.js`: Gemini 3.x (`gemini-3.8-flash`) now uses `thinkingConfig: { thinkingLevel: "LOW" }`, omits unsupported `temperature`, and preserves `maxOutputTokens: 700` (non-Gemini-3 models retain `temperature: 0.2`).
+- Increased default `GEMINI_TIMEOUT_MS` from `15000` to `30000` ms across `env.js`, `render.yaml`, `.env.example`, `server/.env.example`, and `docs/DEPLOYMENT_GUIDE.md`.
+- Deduplicated `buildStoreAiContext()` data fetching via optional `preloaded` parameters across `intelligenceService.js` and `analyticsService.js` (**31 → 15 SQL queries, −51.6%** per `/api/ai/ask` request, identical snapshot data).
+- Improved `fallbackReason` diagnostics for request timeouts (includes configured `timeoutMs`) and `MAX_TOKENS` empty completions.
+- Expanded `server/test/ai.test.js` (`76/76` server tests passing; frontend build clean). Live Gemini generation remains pending Render redeploy.
+
 ### Planned
-- Live Render + Turso production deployment and manual browser/webcam/printer QA.
+- Confirm live Gemini `mode: "gemini"` response on staging after Render redeploy, plus production deploy and manual browser/webcam/printer QA.
 
 ## [0.9.3] - 2026-12-26
 

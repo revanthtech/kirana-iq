@@ -84,7 +84,7 @@ Expected: `Applied: 3 | Skipped: 0` on first run (`001_initial_schema`, `002_aut
 | `TURSO_AUTH_TOKEN` | API | **Yes** (remote) | Keep secret, backend only |
 | `GEMINI_API_KEY` | API | No | Backend only; deterministic fallback when unset |
 | `GEMINI_MODEL` | API | No | `gemini-3.8-flash` |
-| `GEMINI_TIMEOUT_MS` | API | No | `15000` |
+| `GEMINI_TIMEOUT_MS` | API | No | `30000` |
 | `VITE_API_BASE_URL` | Web | **Yes** | Public URL ending in `/api`, baked at Vite build time |
 
 ---

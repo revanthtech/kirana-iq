@@ -703,10 +703,12 @@ function resolveWindowBounds(auth, lookbackDays) {
   };
 }
 
-export async function getIntelligenceOverview(db, auth, params) {
+export async function getIntelligenceOverview(db, auth, params, preloaded = {}) {
   const { todayIso, windowStartIso, windowEndIso } = resolveWindowBounds(auth, params.lookbackDays);
-  const facts = await fetchStoreIntelligenceFacts(db, auth.storeId, windowStartIso, windowEndIso);
-  const result = computeStoreIntelligence(facts, { todayIso, ...params });
+  const facts =
+    preloaded.facts ??
+    (await fetchStoreIntelligenceFacts(db, auth.storeId, windowStartIso, windowEndIso));
+  const result = preloaded.computed ?? computeStoreIntelligence(facts, { todayIso, ...params });
   return {
     asOfDate: result.asOfDate,
     lookbackDays: result.lookbackDays,

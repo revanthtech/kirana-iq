@@ -8,7 +8,13 @@ import { runMigrations } from '../src/db/migrate.js';
 import { createApp } from '../src/app.js';
 import { getTodayIsoDate } from '../src/utils/date.js';
 import { createRateLimiter } from '../src/middleware/rateLimiter.js';
-import { MAX_AI_RESPONSE_CHARS } from '../src/services/aiService.js';
+import {
+  AI_MAX_OUTPUT_TOKENS,
+  MAX_AI_RESPONSE_CHARS,
+  buildGeminiGenerationConfig,
+  buildStoreAiContext,
+} from '../src/services/aiService.js';
+import { env } from '../src/config/env.js';
 
 function addDaysIso(isoDate, days) {
   const d = new Date(`${isoDate}T00:00:00.000Z`);
@@ -60,6 +66,14 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
           status: 403,
           headers: { 'Content-Type': 'application/json' },
         });
+      }
+      if (nextGeminiBehavior === 'max_tokens') {
+        return new Response(
+          JSON.stringify({
+            candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [] } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
       }
       if (nextGeminiBehavior === 'oversized') {
         return new Response(
@@ -286,7 +300,16 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.mode, 'gemini');
+    assert.equal(body.model, 'gemini-3.8-flash');
+    assert.equal(body.fallbackReason, null);
     assert.ok(lastGeminiRequest);
+    // Gemini 3.8 Flash uses documented low-latency thinkingLevel=LOW and omits unsupported temperature
+    assert.deepEqual(lastGeminiRequest.body.generationConfig, {
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+      thinkingConfig: { thinkingLevel: 'LOW' },
+    });
+    assert.equal('temperature' in lastGeminiRequest.body.generationConfig, false);
+    assert.equal('thinkingBudget' in lastGeminiRequest.body.generationConfig.thinkingConfig, false);
     // Key MUST be in header, never in URL
     assert.equal(lastGeminiRequest.url.includes('TEST-FAKE-GEMINI-KEY'), false);
     assert.equal(lastGeminiRequest.options.headers['x-goog-api-key'], 'TEST-FAKE-GEMINI-KEY');
@@ -312,8 +335,60 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
     assert.equal(bigRes.answer.length, MAX_AI_RESPONSE_CHARS);
   });
 
-  it('enforces graceful fallback on timeout, quota 429, model 404, auth 403, and upstream 500 errors', async () => {
-    for (const behavior of ['timeout', 'quota_429', 'model_404', 'auth_403', 'server_500']) {
+  it('uses model-appropriate generationConfig and defaults timeout to 30000ms', () => {
+    assert.equal(env.geminiTimeoutMs, 30000);
+    assert.equal(AI_MAX_OUTPUT_TOKENS, 700);
+    assert.deepEqual(buildGeminiGenerationConfig('gemini-3.8-flash'), {
+      maxOutputTokens: 700,
+      thinkingConfig: { thinkingLevel: 'LOW' },
+    });
+    assert.deepEqual(buildGeminiGenerationConfig('gemini-2.0-flash'), {
+      temperature: 0.2,
+      maxOutputTokens: 700,
+    });
+  });
+
+  it('deduplicates database queries inside buildStoreAiContext without losing snapshot data', async () => {
+    let queryCount = 0;
+    const countingDb = {
+      execute: (stmt) => {
+        queryCount += 1;
+        return dbClient.execute(stmt);
+      },
+      transaction: (...args) => dbClient.transaction(...args),
+    };
+
+    const ctx = await buildStoreAiContext(
+      countingDb,
+      { storeId: storeAId, store: { name: 'Store A Private Mart', timezone: 'Asia/Kolkata' } },
+      '30d'
+    );
+
+    // 15 unique queries (down from 31 before deduplication)
+    assert.equal(queryCount, 15);
+    assert.equal(ctx.snapshot.salesActuals.billCount, 1);
+    assert.equal(ctx.snapshot.salesActuals.netSalesInr, '₹200.00');
+    assert.equal(ctx.snapshot.expiryRisks14dForecast.length, 1);
+    assert.equal(ctx.snapshot.expiryRisks14dForecast[0].product, 'Secret Paneer Alpha');
+    assert.equal(ctx.snapshot.topProductsByRevenue.length, 1);
+    assert.equal(ctx.snapshot.purchasingBySupplier.length, 1);
+    assert.deepEqual(ctx.dataSources, [
+      'intelligence_overview',
+      'analytics_overview',
+      'analytics_products_categories',
+      'analytics_operations',
+    ]);
+  });
+
+  it('enforces graceful fallback on timeout, quota 429, model 404, auth 403, max_tokens, and upstream 500 errors', async () => {
+    for (const behavior of [
+      'timeout',
+      'quota_429',
+      'model_404',
+      'auth_403',
+      'max_tokens',
+      'server_500',
+    ]) {
       nextGeminiBehavior = behavior;
       const res = await fetch(`${baseUrl}/api/ai/ask`, {
         method: 'POST',
@@ -324,11 +399,17 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
       const body = await res.json();
       assert.equal(body.mode, 'deterministic_fallback');
       assert.ok(body.fallbackReason);
+      if (behavior === 'timeout') {
+        assert.match(body.fallbackReason, /timed out after 5000ms/i);
+      }
       if (behavior === 'model_404') {
         assert.match(body.fallbackReason, /unsupported or retired model/i);
       }
       if (behavior === 'auth_403') {
         assert.match(body.fallbackReason, /GEMINI_API_KEY/i);
+      }
+      if (behavior === 'max_tokens') {
+        assert.match(body.fallbackReason, /output token limit/i);
       }
     }
   });

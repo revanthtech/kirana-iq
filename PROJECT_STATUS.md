@@ -41,8 +41,8 @@ All planned Phases 0–8 are complete. KiranaIQ now includes a strictly **read-o
 | Check | Result | Notes |
 | --- | --- | --- |
 | `npm.cmd --prefix server run db:migrate` | **PASS** | `Applied: 0 \| Skipped: 3` (no new migration needed) |
-| `npm.cmd --prefix server run test` | **PASS** | **`74/74`** passed across 10 suites (`intelligence: 13`, incl. cross-module apply-discount vs offline-record test), `0` failed, `9349.0316ms` |
-| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2530 modules`, initial `index-DHnmIgXa.js` **`298.71 kB`** (`94.38 kB` gzip), `AlertsPage-B0uEK820.js` (`40.01 kB`), **0 chunk warnings**, `17.52s` |
+| `npm.cmd --prefix server run test` | **PASS** | **`76/76`** passed across 10 suites (`ai: 10`, incl. `thinkingLevel: LOW`, `30000ms` default timeout, `15`-query `buildStoreAiContext()` cap, `MAX_TOKENS` & timeout diagnostics), `0` failed, `13370.8799ms` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2530 modules`, initial `index-DHnmIgXa.js` **`298.71 kB`** (`94.38 kB` gzip), `AlertsPage-B0uEK820.js` (`40.01 kB`), **0 chunk warnings**, `25.22s` |
 | `npm.cmd --prefix server audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | `npm.cmd --prefix client audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | Live `GET /api/health` | **PASS** | HTTP `200`, `nosniff`, no `x-powered-by`, `databaseStatus: "connected"`, `databaseMode: "local"` |
