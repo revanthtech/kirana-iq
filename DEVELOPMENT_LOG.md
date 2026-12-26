@@ -4,6 +4,24 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Local V1 QA Audit: Smart Reorder Velocity & Expiry Horizon Selectors
+
+**Audit findings (no calculation defects found):**
+1. **React state:** Both `lookbackDays` and `expiryHorizonDays` are controlled `useState` values updated via `onChange`.
+2. **API forwarding:** Both `useEffect` (auto-reload on change) and **Refresh** pass `{ lookbackDays, expiryHorizonDays }` to `GET /api/intelligence/overview`.
+3. **Backend usage:** `lookbackDays` controls the UTC sales/stockout query window and caps `observedDays`. `expiryHorizonDays` controls `expiryItems` flagging and `hasActiveExpiryRisk` (which pauses reorders when usable stock covers lead time and confirmed missed demand is `0`). `usableSellableQty` intentionally deducts stock expiring within the replenishment cover window `max(leadTimeDays + 7, 14)d` regardless of the expiry alert filter.
+4. **Why Amul Taaza Milk 500ml stayed unchanged on QA (`30d` / `7d`):** It had only `1` observed day (`Math.min(lookbackDays, 1) = 1` → `5/day`) and expired in `2` days (`2 <= 7`, `14`, `30`, and `coverTargetDays = 14`), so mathematically every selector combination yields `35` unsold, `10` usable, `62` order qty, `₹1,550.00`.
+
+**Minimal polish & tests added:**
+- Added backend-echoed active-parameter strip (`data.lookbackDays`, `data.expiryHorizonDays`, `data.asOfDate`) and cover-window clarification note in `SmartReorderTab.jsx`.
+- Added 2 end-to-end API regression tests in `server/test/intelligence.test.js` proving `lookbackDays` (`14` vs `30`) changes velocity (`1` vs `0.467/day`) & order qty (`10` vs `6`), and `expiryHorizonDays` (`7` vs `14`) flips expiry flagging & reorder pause for a batch expiring in `10` days.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run test`: **PASS** (`73/73`, `0` failed, 10 suites, `12879.3678ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `2529 modules`, `PurchasesPage-C5jAuPNM.js 33.50 kB`, **0 warnings**, `15.89s`).
+
+---
+
 ## 2026-12-26 — Local V1 QA Fix: Smart Reorder UI Visibility (`0.9.1`)
 
 **Root cause confirmed:**

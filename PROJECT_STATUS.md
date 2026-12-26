@@ -36,8 +36,8 @@ All planned Phases 0–8 are complete. KiranaIQ now includes a strictly **read-o
 | Check | Result | Notes |
 | --- | --- | --- |
 | `npm.cmd --prefix server run db:migrate` | **PASS** | `Applied: 0 \| Skipped: 3` (no new migration needed) |
-| `npm.cmd --prefix server run test` | **PASS** | **`71/71`** passed across 10 suites (`intelligence: 10`, including Amul Taaza Milk 500ml expiry-exclusion regression test), `0` failed, `21315.0172ms` |
-| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2529 modules`, initial `index-O88F-Vba.js` **`298.71 kB`** (`94.38 kB` gzip), `PurchasesPage-CQcAcVle.js` (`32.81 kB`), **0 chunk warnings**, `20.89s` |
+| `npm.cmd --prefix server run test` | **PASS** | **`73/73`** passed across 10 suites (`intelligence: 12`, incl. `lookbackDays` & `expiryHorizonDays` sensitivity tests), `0` failed, `12879.3678ms` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2529 modules`, initial `index-DnpIc5Io.js` **`298.71 kB`** (`94.38 kB` gzip), `PurchasesPage-C5jAuPNM.js` (`33.50 kB`), **0 chunk warnings**, `15.89s` |
 | `npm.cmd --prefix server audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | `npm.cmd --prefix client audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | Live `GET /api/health` | **PASS** | HTTP `200`, `nosniff`, no `x-powered-by`, `databaseStatus: "connected"`, `databaseMode: "local"` |

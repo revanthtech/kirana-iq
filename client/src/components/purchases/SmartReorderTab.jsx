@@ -104,6 +104,22 @@ export default function SmartReorderTab({ canManageCatalog, onRecordPurchase }) 
             </button>
           </div>
         </div>
+
+        {data && (
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>
+              Active calculation:{' '}
+              <strong className="text-slate-700">{data.lookbackDays}-day velocity window</strong>{' '}
+              •{' '}
+              <strong className="text-slate-700">{data.expiryHorizonDays}-day expiry horizon</strong>{' '}
+              • As of <strong className="text-slate-700">{data.asOfDate}</strong>
+            </span>
+            <span>
+              Note: expiry horizon controls risk flagging/pauses; order qty excludes stock expiring
+              within <code>max(leadTime + 7, 14)d</code> cover.
+            </span>
+          </div>
+        )}
       </Card>
 
       {/* Summary Strip */}

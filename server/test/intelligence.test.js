@@ -271,7 +271,7 @@ describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Aler
           sku: 'P-FEFO',
           name: 'Curd 400g',
           category: 'Dairy',
-          unit: 'cup',
+          unit: 'pack',
           mrpPaise: 7000,
           sellingPricePaise: 7000,
           reorderLevel: 2,
@@ -378,7 +378,7 @@ describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Aler
           sku: 'P-PAUSE',
           name: 'Yogurt 500g',
           category: 'Dairy',
-          unit: 'cup',
+          unit: 'pack',
           mrpPaise: 9000,
           sellingPricePaise: 9000,
           reorderLevel: 10,
@@ -502,7 +502,7 @@ describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Aler
           sku: 'P-ARCH',
           name: 'Discontinued Juice',
           category: 'Beverages',
-          unit: 'bottle',
+          unit: 'L',
           mrpPaise: 10000,
           sellingPricePaise: 8000,
           reorderLevel: 5,
@@ -1154,5 +1154,200 @@ describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Aler
     // coverTargetDays = max(1 + 7, 14) = 14 -> demandTarget = max(20, 5*14) + 2 = 72 -> order 72 - 10 = 62
     assert.equal(rec.recommendedOrderQty, 62);
     assert.equal(rec.estimatedOrderCostPaise, 155000);
+  });
+
+  it('changes velocity and reorder qty when lookbackDays changes (with sufficient historical data)', async () => {
+    const todayIso = getTodayIsoDate('Asia/Kolkata');
+    const regE = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Store E Selector',
+        storeName: 'Store E Velocity Audit',
+        email: 'owner-e@selector.local',
+        password: 'StoreEPassword123!',
+      }),
+    });
+    assert.equal(regE.status, 201);
+    const cookieE = regE.headers.get('set-cookie').split(';')[0];
+    const storeEId = (await regE.json()).store.id;
+
+    const sup = await (
+      await fetch(`${baseUrl}/api/suppliers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieE },
+        body: JSON.stringify({ name: 'Velocity Sup', leadTimeDays: 2 }),
+      })
+    ).json();
+    const prod = await (
+      await fetch(`${baseUrl}/api/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieE },
+        body: JSON.stringify({
+          sku: 'VEL-AUDIT-1',
+          name: 'Selector Oil 1L',
+          category: 'Groceries',
+          unit: 'L',
+          mrpPaise: 18000,
+          sellingPricePaise: 16000,
+          reorderLevel: 5,
+          isPerishable: false,
+          defaultSupplierId: sup.supplier.id,
+        }),
+      })
+    ).json();
+
+    // Seed batch received 45 days ago with 4 remaining (always <= reorderLevel 5), plus 14 units sold 5 days ago
+    const received45d = addDaysIso(todayIso, -45);
+    const sold5dIso = `${addDaysIso(todayIso, -5)}T12:00:00.000Z`;
+    const nowIso = new Date().toISOString();
+
+    await dbClient.execute({
+      sql: `INSERT INTO batches (
+        id, store_id, product_id, supplier_id, purchase_item_id, batch_code,
+        received_date, expiry_date, unit_cost_paise, initial_qty, remaining_qty, status,
+        is_demo, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, NULL, 'VEL-B1', ?, NULL, 12000, 18, 4, 'active', 0, ?, ?);`,
+      args: ['b-vel-e1', storeEId, prod.product.id, sup.supplier.id, received45d, nowIso, nowIso],
+    });
+    await dbClient.execute({
+      sql: `INSERT INTO sales (
+        id, store_id, cashier_id, bill_number, sold_at, payment_method,
+        subtotal_paise, discount_paise, total_paise, status, is_demo, created_at
+      ) VALUES (?, ?, NULL, 'VEL-BILL-1', ?, 'cash', 224000, 0, 224000, 'completed', 0, ?);`,
+      args: ['s-vel-e1', storeEId, sold5dIso, nowIso],
+    });
+    await dbClient.execute({
+      sql: `INSERT INTO sale_items (
+        id, sale_id, product_id, batch_id, quantity, unit_price_paise, discount_paise, line_total_paise
+      ) VALUES ('si-vel-e1', 's-vel-e1', ?, 'b-vel-e1', 14, 16000, 0, 224000);`,
+      args: [prod.product.id],
+    });
+
+    const ov14 = await (
+      await fetch(`${baseUrl}/api/intelligence/overview?lookbackDays=14&expiryHorizonDays=14`, {
+        headers: { Cookie: cookieE },
+      })
+    ).json();
+    const ov30 = await (
+      await fetch(`${baseUrl}/api/intelligence/overview?lookbackDays=30&expiryHorizonDays=14`, {
+        headers: { Cookie: cookieE },
+      })
+    ).json();
+
+    assert.equal(ov14.lookbackDays, 14);
+    assert.equal(ov30.lookbackDays, 30);
+
+    const r14 = ov14.topReorderSuggestions.find((r) => r.productId === prod.product.id);
+    const r30 = ov30.topReorderSuggestions.find((r) => r.productId === prod.product.id);
+    assert.ok(r14);
+    assert.ok(r30);
+    // 14 sold / 14d = 1.0/day vs 14 sold / 30d = 0.467/day
+    assert.equal(r14.dailyVelocity, 1);
+    assert.equal(r30.dailyVelocity, 0.467);
+    assert.ok(r14.recommendedOrderQty > r30.recommendedOrderQty);
+    assert.equal(r14.recommendedOrderQty, 10); // max(10, 1*14) - 4 = 10
+    assert.equal(r30.recommendedOrderQty, 6); // max(10, 0.467*14) - 4 = 6
+  });
+
+  it('changes expiry-risk flagging and reorder pause when expiryHorizonDays crosses batch expiry', async () => {
+    const todayIso = getTodayIsoDate('Asia/Kolkata');
+    const regF = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Store F Horizon',
+        storeName: 'Store F Expiry Horizon',
+        email: 'owner-f@selector.local',
+        password: 'StoreFPassword123!',
+      }),
+    });
+    assert.equal(regF.status, 201);
+    const cookieF = regF.headers.get('set-cookie').split(';')[0];
+    const storeFId = (await regF.json()).store.id;
+
+    const sup = await (
+      await fetch(`${baseUrl}/api/suppliers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieF },
+        body: JSON.stringify({ name: 'Horizon Sup', leadTimeDays: 2 }),
+      })
+    ).json();
+    const prod = await (
+      await fetch(`${baseUrl}/api/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieF },
+        body: JSON.stringify({
+          sku: 'HOR-AUDIT-1',
+          name: 'Horizon Curd 400g',
+          category: 'Dairy',
+          unit: 'pack',
+          mrpPaise: 7000,
+          sellingPricePaise: 7000,
+          reorderLevel: 10,
+          isPerishable: true,
+          defaultSupplierId: sup.supplier.id,
+        }),
+      })
+    ).json();
+
+    // Batch expires in 10 days (outside 7d horizon, inside 14d horizon), received 30 days ago.
+    // Sales = 30 in 30d (1/day) -> sells 10 in 10d -> 5 unsold out of 15 -> usable = 10 (>= leadTimeDemand 2).
+    const nowIso = new Date().toISOString();
+    await dbClient.execute({
+      sql: `INSERT INTO batches (
+        id, store_id, product_id, supplier_id, purchase_item_id, batch_code,
+        received_date, expiry_date, unit_cost_paise, initial_qty, remaining_qty, status,
+        is_demo, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, NULL, 'HOR-B1', ?, ?, 5000, 45, 15, 'active', 0, ?, ?);`,
+      args: [
+        'b-hor-f1',
+        storeFId,
+        prod.product.id,
+        sup.supplier.id,
+        addDaysIso(todayIso, -30),
+        addDaysIso(todayIso, 10),
+        nowIso,
+        nowIso,
+      ],
+    });
+    await dbClient.execute({
+      sql: `INSERT INTO sales (
+        id, store_id, cashier_id, bill_number, sold_at, payment_method,
+        subtotal_paise, discount_paise, total_paise, status, is_demo, created_at
+      ) VALUES ('s-hor-f1', ?, NULL, 'HOR-BILL-1', ?, 'upi', 210000, 0, 210000, 'completed', 0, ?);`,
+      args: [storeFId, `${addDaysIso(todayIso, -3)}T12:00:00.000Z`, nowIso],
+    });
+    await dbClient.execute({
+      sql: `INSERT INTO sale_items (
+        id, sale_id, product_id, batch_id, quantity, unit_price_paise, discount_paise, line_total_paise
+      ) VALUES ('si-hor-f1', 's-hor-f1', ?, 'b-hor-f1', 30, 7000, 0, 210000);`,
+      args: [prod.product.id],
+    });
+
+    const ov7 = await (
+      await fetch(`${baseUrl}/api/intelligence/overview?lookbackDays=30&expiryHorizonDays=7`, {
+        headers: { Cookie: cookieF },
+      })
+    ).json();
+    const ov14 = await (
+      await fetch(`${baseUrl}/api/intelligence/overview?lookbackDays=30&expiryHorizonDays=14`, {
+        headers: { Cookie: cookieF },
+      })
+    ).json();
+
+    assert.equal(ov7.expiryHorizonDays, 7);
+    assert.equal(ov14.expiryHorizonDays, 14);
+
+    // At 7d horizon: 10d batch is NOT flagged as expiry risk -> reorder IS recommended
+    assert.equal(ov7.topExpiryRisks.length, 0);
+    assert.ok(ov7.topReorderSuggestions.find((r) => r.productId === prod.product.id));
+    assert.equal(ov7.skippedReorderReviews.length, 0);
+
+    // At 14d horizon: 10d batch IS flagged as expiry risk -> reorder IS paused for manual review
+    assert.equal(ov14.topExpiryRisks.length, 1);
+    assert.equal(ov14.topExpiryRisks[0].projectedUnsoldQty, 5);
+    assert.equal(ov14.topReorderSuggestions.find((r) => r.productId === prod.product.id), undefined);
+    assert.ok(ov14.skippedReorderReviews.find((s) => s.productId === prod.product.id));
   });
 });
