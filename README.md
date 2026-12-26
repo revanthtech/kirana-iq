@@ -4,18 +4,18 @@
 
 ## Status
 
-**Current Phase:** Phase 1 — Application UI & User Experience (**Complete**)
+**Current Phase:** Phase 2 — Database Foundation, Schema and Demo Data (**Complete**)
 
 Implemented so far:
-- Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files (`PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`).
-- Modular Express 5 API with `GET /api/health` and JSON `404`/error handling.
-- Commercial-style, responsive light-theme React SaaS interface featuring:
-  - Login and Registration UI preview pages (validation & password visibility toggle; backend auth pending).
-  - 11-item sidebar navigation (fixed on laptop, slide-over drawer on tablet/mobile).
-  - Dashboard with honest empty states (no fabricated metrics) and live `/api/health` status check.
-  - Clearly labelled placeholder pages for planned modules.
+- Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files.
+- Commercial-style, responsive light-theme React SaaS UI (Login/Registration UI preview, 11-item sidebar, honest Dashboard empty states, placeholder pages).
+- Turso/libSQL-compatible database foundation:
+  - Automatic local dev libSQL file (`server/data/kiranaiq-dev.db`, gitignored) and production Turso support.
+  - Versioned SQL migration runner (`npm run db:migrate`) creating all 13 tables + `schema_migrations`.
+  - Deterministic, repeatable demo data seeder (`npm run db:seed`).
+  - Live DB-aware `GET /api/health` endpoint and 12/12 passing isolated database tests (`npm run test:server`).
 
-Database persistence, authentication, billing, inventory transactions, expiry calculations, barcode scanning, and Gemini AI integration are intentionally **not** implemented yet.
+Authentication endpoints, product/supplier management UI, billing workflows, barcode scanning, expiry calculations, forecasting, and Gemini AI integration are **not** implemented yet.
 
 ## Technology Stack
 

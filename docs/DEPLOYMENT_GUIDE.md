@@ -1,0 +1,58 @@
+# KiranaIQ — Deployment Guide
+
+> Production deployment guide for **KiranaIQ** using **Turso (libSQL)**, **Render**, and **GitHub**. Production deployment is planned for a later phase; this guide documents the required configuration as of Phase 2.
+
+## 1. Database Setup (Turso / libSQL)
+
+### Local Development (No Turso Account Needed)
+When `NODE_ENV` is not `production` and `TURSO_DATABASE_URL` is unset, `server/src/config/env.js` automatically defaults to:
+
+```text
+file:<repo>/server/data/kiranaiq-dev.db
+```
+
+This directory is excluded by `.gitignore`.
+
+### Production (Turso Cloud)
+1. Create a Turso database in your preferred region.
+2. Generate a database auth token.
+3. Configure these environment variables on your backend host (never commit them):
+   - `NODE_ENV=production`
+   - `TURSO_DATABASE_URL=libsql://<your-db-name>.turso.io`
+   - `TURSO_AUTH_TOKEN=<your-turso-token>`
+   - `CLIENT_ORIGIN=https://<your-frontend-domain>`
+   - `PORT=5000` (or let Render assign `PORT`)
+4. Run migrations against the production database:
+   ```bash
+   npm --prefix server run db:migrate
+   ```
+5. Optionally run demo seeding **only** on a dedicated demo/staging database:
+   ```bash
+   DEMO_ADMIN_PASSWORD=<strong-password> npm --prefix server run db:seed
+   ```
+   > Never seed demo data into a live customer store database.
+
+## 2. Backend Service (Render Web Service)
+
+- **Root directory:** `server`
+- **Build command:** `npm install`
+- **Start command:** `npm start`
+- **Health check path:** `/api/health`
+- Expected healthy response: HTTP `200` with `databaseStatus: "connected"`.
+- Unreachable database response: HTTP `503` with `status: "degraded"` and `databaseStatus: "disconnected"` (no credentials or URLs leaked).
+
+## 3. Frontend Site (Render Static Site)
+
+- **Root directory:** `client`
+- **Build command:** `npm install && npm run build`
+- **Publish directory:** `dist`
+- **Environment variable:**
+  - `VITE_API_BASE_URL=https://<your-backend-service>.onrender.com/api`
+- Add a rewrite rule `/* → /index.html` for React Router SPA routes.
+
+## 4. Security Checklist
+
+- [ ] `.env` files are never committed to Git.
+- [ ] `TURSO_AUTH_TOKEN` and `GEMINI_API_KEY` are set only on the backend service.
+- [ ] `CLIENT_ORIGIN` matches the exact production frontend URL.
+- [ ] Verify `/api/health` does not expose database URLs, tokens, or stack traces.

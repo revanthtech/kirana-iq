@@ -36,10 +36,20 @@
 - Alerts persist `metrics_snapshot_json` matching the exact deterministic calculation.
 - Gemini API failure degrades gracefully to the deterministic `explanation` text without breaking the dashboard.
 
-## 4. Phase 0 Verification Performed
+## 4. Phase 2 Database Verification Suite
 
-In Phase 0, we verify:
-1. Clean install of backend (`server/`) and frontend (`client/`) dependencies.
-2. Express backend starts cleanly and `GET /api/health` returns HTTP `200` with expected JSON payload.
-3. Unknown API route returns HTTP `404` JSON error.
-4. Frontend Vite production build completes cleanly (`client/dist/`).
+Automated test file: `server/test/database.test.js` (run with `npm.cmd --prefix server run test` using Node's built-in `node --test` runner against an isolated temporary libSQL file in `os.tmpdir()`).
+
+Covers 12 checks:
+1. Database connection (`SELECT 1`)
+2. Versioned migration execution (all 13 domain tables + `schema_migrations`)
+3. Migration idempotency (second run skips already-applied migrations)
+4. Foreign-key enforcement (`PRAGMA foreign_keys = ON`)
+5. Non-negative batch `remaining_qty` CHECK constraint
+6. Unique product barcode per store while allowing multiple `NULL`s
+7. Purchase, `purchase_items`, and linked batch insertion
+8. Sale and `sale_items` insertion linked to exact `batch_id`
+9. Stock movement insertion and non-zero `quantity_delta` CHECK constraint
+10. Deterministic demo seed execution and duplicate-prevention on repeat run
+11. `PRAGMA foreign_key_check`, zero stock ledger drift (`SUM(quantity_delta) == remaining_qty` across all 300 batches), and distinct expiry dates per product
+12. `/api/health` reporting accurate `connected` (`200`) and `disconnected` (`503`) states without leaking credentials, paths, or raw error messages

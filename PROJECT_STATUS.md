@@ -1,64 +1,59 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.2.0`
-**Current phase:** Phase 1 — Application UI and User Experience (**Complete**)
-**Next phase:** Phase 2 — Database, Auth & Core Master Data (**Not started — awaiting review**)
+**Current version:** `0.3.0`
+**Current phase:** Phase 2 — Database Foundation, Schema and Demo Data (**Complete**)
+**Next phase:** Phase 3 — Authentication & Core Master Data APIs/UI (`products`, `suppliers`) (**Not started**)
 
 ## 1. Executive Summary
 
-The commercial retail SaaS UI shell is now complete, including responsive laptop/tablet sidebar navigation (all 11 requested modules), Login and Registration UI pages with validation and password visibility toggles, a modern supermarket Dashboard using honest empty states (zero invented metrics), reusable placeholder pages for future modules, and a live `/api/health` connection check. The Express backend remains intact and unchanged.
+KiranaIQ now has a complete, tested Turso/libSQL-compatible database foundation: automatic local libSQL dev database (`server/data/kiranaiq-dev.db`, gitignored) with production Turso env compatibility, versioned SQL migration runner (`schema_migrations`), all 13 documented domain tables with integrity constraints and indexes, deterministic idempotent demo seeding (1 store, 1 admin user, 15 suppliers, 150 products, 300 batches, 90 days of sales, 2,641 stock movements), a DB-aware `/api/health` endpoint, and 12/12 passing isolated database tests.
 
 ## 2. Implemented Features
 
-### Phase 0 (Preserved)
-- Monorepo configs (`package.json`, `.gitignore`, `.env.example`, `README.md`) and 6 planning docs (`docs/*.md`).
-- Permanent root project memory system (`PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`).
-- Modular Express 5 backend (`server/`) with `GET /`, `GET /api/health`, lazy `@libsql/client` helper, JSON `404` & error middleware.
+### Phase 0 & Phase 1 (Preserved)
+- Monorepo configs, docs, and permanent root project memory system.
+- Commercial light-theme SaaS frontend (`client/`) with Login/Registration UI preview, 11-item responsive sidebar, honest Dashboard empty states, and placeholder pages.
 
-### Phase 1 — Application UI & UX (New)
-- **Navigation config (`client/src/config/navigation.js`):** Single source of truth for all 11 sidebar items (`Dashboard`, `Products`, `Inventory`, `Billing (POS)`, `Suppliers`, `Purchases`, `Expiry Intelligence`, `Sales Analytics`, `AI Assistant`, `Alerts`, `Settings`).
-- **Reusable UI components (`client/src/components/ui/`):** `Card`, `EmptyState`, `StatusBadge`, `LoadingState`/`ErrorBanner` (`Feedback.jsx`), and `PasswordInput` (with eye/eye-off toggle).
-- **Responsive App Shell (`AppLayout.jsx`):** Fixed laptop sidebar, slide-over drawer with backdrop on tablet/mobile, sticky top bar with active page title, current date, live API status badge, and Account link.
-- **Auth UI preview (`LoginPage.jsx`, `RegisterPage.jsx`, `AuthLayout.jsx`):** Split-panel SaaS design, password visibility toggle, client-side validation (email format, min password length, confirm password match), responsive layout, and clear notice that backend authentication is pending database configuration.
-- **Dashboard (`DashboardPage.jsx`):** Welcome section, current date, store info placeholder (`Store profile not configured`), honest `—` summary slots, quick navigation cards, honest empty states for Inventory Health, Expiry Alerts, Fast-Moving Products, Slow-Moving Products, Stockout Alerts, and Recent Activity, plus live `/api/health` status card with retry.
-- **Placeholder routes (`ModulePlaceholderPage.jsx`):** Clean placeholder pages for all 10 future modules detailing planned scope without implementing business logic.
+### Phase 2 — Database Foundation, Schema & Demo Data (New)
+- **Database config (`server/src/config/env.js`, `db.js`):** Centralized async `@libsql/client` factory, `PRAGMA foreign_keys = ON`, local file fallback for non-production, strict `TURSO_DATABASE_URL` requirement in production, and safe `checkDatabaseHealth()` probe.
+- **Versioned migrations (`server/src/db/migrate.js`, `migrations/001_initial_schema.sql`):** Creates `schema_migrations` + all 13 tables (`stores`, `users`, `suppliers`, `products`, `batches`, `purchases`, `purchase_items`, `sales`, `sale_items`, `stock_movements`, `stockout_events`, `alerts`, `alert_actions`), `is_demo` flag, partial unique barcode index, and query indexes.
+- **Deterministic demo data (`server/src/db/seedData.js`, `seed.js`):** Fixed-PRNG, repeatable seed with duplicate-prevention guard (`STORE-001`), covering 7 categories and 8 demand/expiry/stock scenarios with exact `stock_movements` ledger reconciliation.
+- **DB-aware health endpoint (`server/src/controllers/healthController.js`):** Reports `databaseConfigured`, `databaseStatus` (`connected` / `disconnected` / `unconfigured`), and `databaseMode` (`local` / `remote` / `test`) with zero credential/URL leakage. Returns HTTP `503` (`degraded`) if a configured DB fails `SELECT 1`.
+- **Automated tests (`server/test/database.test.js`):** 12 isolated tests using `node --test` against a temporary libSQL database.
+- **Deployment documentation (`docs/DEPLOYMENT_GUIDE.md`):** Local vs. Turso Cloud + Render setup instructions.
 
-## 3. Not Implemented Yet (Pending Future Phases)
+## 3. Not Implemented Yet (Pending Later Phases)
 
-- Turso/libSQL database setup, migrations, and seed data
-- Real backend authentication (password hashing, sessions/JWT) — auth UI is validation preview only
-- Product, supplier, store, and user CRUD endpoints & forms
-- Barcode scanning
-- Inventory batches, purchases, and `stock_movements` transactions
-- Billing (POS) & FEFO deduction logic
-- Expiry risk, velocity, demand forecasting, stockout & alert engine
-- Gemini AI integration
-- Automated unit/integration/E2E browser tests and Render deployment
+- Product/supplier management CRUD APIs and UI
+- Real backend authentication (login/register endpoints, session/JWT middleware)
+- Barcode scanning & checkout UI
+- Inventory dashboard integration & billing workflows
+- Expiry calculations, demand forecasting, Missed Demand Detector
+- Gemini AI assistant
+- Live production Render + Turso deployment
 
-## 4. Latest Verified Test Results (Phase 1)
+## 4. Latest Verified Test Results (Phase 2)
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Frontend production build (`npm.cmd --prefix client run build`) | **PASS** | `vite v6.4.6`, `1655 modules`, `dist/assets/index-C9eL6D_F.css` (`26.78 kB`), `dist/assets/index-BtsU66ON.js` (`316.05 kB`), built in `5.74s` |
-| Backend `GET /api/health` (Node in-process `createApp().listen(0, '127.0.0.1')`) | **PASS** | HTTP `200`, `{"status":"ok","service":"kirana-iq-api","environment":"development","databaseConfigured":false,...}` |
-| Backend `GET /api/unknown` | **PASS** | HTTP `404`, `{"error":{"code":"NOT_FOUND","message":"Route GET /api/unknown not found"}}` |
-| PowerShell `Start-Process` + `Invoke-RestMethod http://localhost:5000/api/health` | **FAIL (sandboxed probe)** | Timed out / `Unable to connect to the remote server` inside Windows PowerShell background probe; verified directly via Node `fetch` against `127.0.0.1` instead |
-| Navigation route config check (`Select-String` on `navigation.js`) | **PASS** | All 11 unique routes verified (`/`, `/products`, `/inventory`, `/billing`, `/suppliers`, `/purchases`, `/expiry-intelligence`, `/sales-analytics`, `/ai-assistant`, `/alerts`, `/settings`) |
-| Interactive visual/responsive browser check | **NOT RUN** | Headless/browser screenshot check not executed in this terminal session; responsive breakpoints (`sm:`, `md:`, `lg:`, `xl:`) and mobile drawer implemented with Tailwind CSS |
+| `npm.cmd --prefix server run test` | **PASS** | `12/12` passed (`0` failed, `1202.7ms` suite duration) |
+| `npm.cmd --prefix server run db:migrate` | **PASS** | Applied `001_initial_schema` on local libSQL DB |
+| `npm.cmd --prefix server run db:seed` (1st run) | **PASS** | `1` store, `1` user, `15` suppliers, `150` products, `300` batches, `15` purchases, `300` purchase_items, `432` sales, `2341` sale_items, `2641` stock_movements, `8` stockout_events, `5` alerts, `1` alert_action |
+| `npm.cmd --prefix server run db:seed` (2nd run) | **PASS** | `Skipped (already seeded): true`, identical counts (idempotent) |
+| Live `GET /api/health` (Node `fetch` on `127.0.0.1`) | **PASS** | HTTP `200`, `databaseConfigured: true`, `databaseStatus: "connected"`, `databaseMode: "local"` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `1655 modules`, `dist/assets/index-BtsU66ON.js` (`316.05 kB`), `8.23s` |
 
 ## 5. Known / Unresolved Issues
 
 | Issue | Impact | Recommended Action |
 | --- | --- | --- |
-| Backend auth & DB not connected yet | Expected in Phase 1 | Implement in Phase 2 when `TURSO_DATABASE_URL` / local libSQL DB is configured |
-| `client/src/pages/HomePage.jsx` is unused | Low (dead Phase 0 file retained) | Safe to remove in a future cleanup or leave as reference |
-| Windows PowerShell blocks `npm.ps1` (`PSSecurityException`) | Low (local dev ergonomics) | Use `npm.cmd` on Windows PowerShell |
-| `recharts@2.15.4` deprecation warning | Low (no charts built yet) | Upgrade to Recharts v3 before building analytics charts |
-| `node-domexception@1.0.0` transitive deprecation warning | None / cosmetic | Monitor upstream dependency |
-| Browser-level E2E/responsive visual test not yet automated | Low | Verify visually at `1280px`, `768px`, and `390px` when running `npm.cmd run dev:client` |
+| Windows PowerShell may briefly retain temp SQLite file handle on `rmSync` | Low (caught safely in test cleanup) | Keep `try/catch` cleanup in `database.test.js` |
+| Windows PowerShell blocks `npm.ps1` (`PSSecurityException`) | Low | Use `npm.cmd` on Windows PowerShell |
+| `recharts@2.15.4` deprecation warning | Low (no charts built yet) | Upgrade to Recharts v3 before Phase 5 analytics |
+| `node-domexception@1.0.0` transitive deprecation notice | None / cosmetic | Monitor upstream dependency |
+| Demo admin password uses non-secret local fallback when `DEMO_ADMIN_PASSWORD` is unset | Acceptable for local demo | Always set `DEMO_ADMIN_PASSWORD` for shared/staging demo DBs; never seed production customer stores |
 
-## 6. Next Phase
+## 6. Exact Next Task for Phase 3
 
-**Phase 2 — Core Data & Auth Foundation:**
-Set up Turso/libSQL migrations for the 13 documented tables, single-store seed script, real backend authentication (replacing the UI-only notice on Login/Register), and `products` + `suppliers` CRUD APIs and UI.
+Build real backend authentication (`POST /api/auth/login`, `POST /api/auth/register`, session/JWT middleware) and repository/service/controller/route CRUD + UI wiring for **`products`** and **`suppliers`**, backed by the Phase 2 libSQL schema.

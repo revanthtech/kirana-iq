@@ -273,12 +273,17 @@ Tracks what the shopkeeper actually did in response to an alert (enabling accoun
 5. **Stockouts ≠ Sales:** `stockout_events` is completely decoupled from `sales`/`sale_items`, ensuring revenue metrics remain pure while demand-loss metrics reflect unfulfilled requests.
 6. **Explainable alerts:** Every alert persists `recommended_action`, `explanation`, and a `metrics_snapshot_json` so AI explanations in later phases stay grounded in verified numbers.
 
-## 5. Planned Indexes (Phase 1)
+## 5. Implemented Migration & Indexes (Phase 2)
 
-- `idx_batches_product_expiry` on `batches(product_id, expiry_date)` — fast FEFO lookup & expiry dashboards.
-- `idx_batches_store_status` on `batches(store_id, status, remaining_qty)` — active stock queries.
-- `idx_sale_items_sale` on `sale_items(sale_id)` and `idx_sale_items_batch` on `sale_items(batch_id)`.
-- `idx_sales_store_sold_at` on `sales(store_id, sold_at)` — sales velocity windows.
-- `idx_stock_movements_batch` on `stock_movements(batch_id, created_at)` — batch audit trail.
-- `idx_stockout_events_product_date` on `stockout_events(product_id, observed_at)`.
-- `idx_alerts_store_status` on `alerts(store_id, status, severity)`.
+- **Migration file:** `server/src/db/migrations/001_initial_schema.sql`
+- **Tracking table:** `schema_migrations (id, name, applied_at)` managed by `server/src/db/migrate.js`
+- **Demo flag:** `is_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1))` added to `stores`, `users`, `suppliers`, `products`, `batches`, `purchases`, `sales`, `stock_movements`, `stockout_events`, and `alerts` to clearly distinguish seeded demonstration records.
+- **Implemented indexes:**
+  - `idx_products_store_barcode` (UNIQUE partial index on `products(store_id, barcode) WHERE barcode IS NOT NULL`) — prevents duplicate barcodes per store while permitting multiple `NULL`s for loose/unlabeled goods.
+  - `idx_batches_product_expiry` on `batches(product_id, expiry_date)` — fast FEFO lookup & expiry dashboards.
+  - `idx_batches_store_status` on `batches(store_id, status, remaining_qty)` — active stock queries.
+  - `idx_sale_items_sale` on `sale_items(sale_id)` and `idx_sale_items_batch` on `sale_items(batch_id)`.
+  - `idx_sales_store_sold_at` on `sales(store_id, sold_at)` — sales velocity windows.
+  - `idx_stock_movements_batch` on `stock_movements(batch_id, created_at)` — batch audit trail.
+  - `idx_stockout_events_product_date` on `stockout_events(product_id, observed_at)`.
+  - `idx_alerts_store_status` on `alerts(store_id, status, severity)`.

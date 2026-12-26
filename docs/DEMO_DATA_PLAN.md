@@ -1,6 +1,26 @@
 # KiranaIQ — Demo Data Plan
 
-> **Note:** No demo data is seeded in Phase 0. This document defines the realistic Indian kirana / small supermarket dataset to be implemented as an idempotent seed script in Phase 1+.
+> **Status (Phase 2):** Implemented as a deterministic, idempotent seed script in `server/src/db/seedData.js` and `server/src/db/seed.js` (`npm run db:seed`). Repeat runs skip cleanly when `STORE-001` already exists. All generated records are clearly flagged with `is_demo = 1` and `[DEMO]` labels where appropriate.
+
+## Actual Seeded Dataset Counts (Phase 2)
+
+| Table | Row Count | Notes |
+| --- | --- | --- |
+| `stores` | `1` | `KiranaIQ Demo Mart` (`STORE-001`, Pune, Maharashtra) |
+| `users` | `1` | `demo-admin@kiranaiq.local` (`owner`, scrypt-hashed password) |
+| `suppliers` | `15` | Distributed across all 7 categories with `lead_time_days` 1–4 |
+| `products` | `150` | Dairy (22), Bakery (18), Beverages (22), Snacks (22), Groceries (26), Personal care (20), Household essentials (20) |
+| `batches` | `300` | Exactly 2 batches per product with distinct expiry dates |
+| `purchases` | `15` | Consolidated supplier opening/replenishment receipts |
+| `purchase_items` | `300` | One line item per batch receipt |
+| `sales` | `432` | Multi-item bills across 90 days (`2026-09-28` to `2026-12-26`) |
+| `sale_items` | `2341` | Every line linked to exact `batch_id` using FEFO allocation |
+| `stock_movements` | `2641` | `300` `purchase_receipt` + `2341` `sale_deduction` (zero ledger drift) |
+| `stockout_events` | `8` | Missed-demand events strictly separate from `sales` |
+| `alerts` | `5` | Demo expiry-risk alerts linked to actual near-expiry batches |
+| `alert_actions` | `1` | Sample acknowledgement record |
+
+Scenario distribution across the 150 products: `fast_moving` (30), `slow_moving` (25), `increasing_demand` (20), `declining_demand` (15), `near_expiry` (20), `healthy_stock` (20), `low_stock` (10), `no_recent_sales` (10).
 
 ## 1. Purpose
 

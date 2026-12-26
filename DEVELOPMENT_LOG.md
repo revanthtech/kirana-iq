@@ -4,6 +4,36 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 2: Database Foundation, Schema and Demo Data
+
+**Goal:** Implement a reliable Turso/libSQL-compatible database foundation with centralized async config, versioned SQL migrations for all 13 tables, deterministic idempotent demo seeding, DB-aware `/api/health`, and isolated automated tests — without building product/billing/AI UI workflows.
+
+**Files created / updated:**
+- Updated `server/src/config/env.js` (loads `server/.env` safely; defaults to local `file:<server>/data/kiranaiq-dev.db` in non-production when `TURSO_DATABASE_URL` is empty; requires explicit URL in production)
+- Updated `server/src/config/db.js` (`createDbClient`, `enableForeignKeys`, `getDbClient`, `checkDatabaseHealth`)
+- Updated `server/src/controllers/healthController.js` (async DB connectivity reporting; HTTP `200` connected/unconfigured, HTTP `503` degraded/disconnected; zero secret/URL leakage)
+- Created `server/src/db/migrations/001_initial_schema.sql` (13 tables, `is_demo` flags, partial unique barcode index, query indexes, FK/CHECK constraints)
+- Created `server/src/db/migrate.js` (transactional migration runner with `schema_migrations` tracking)
+- Created `server/src/db/seedData.js` & `server/src/db/seed.js` (deterministic Mulberry32 generator & idempotent seeder for 1 store, 1 admin user, 15 suppliers, 150 products, 300 batches, 90-day sales history, purchases, reconciled `stock_movements`, `stockout_events`, `alerts`, `alert_actions`)
+- Created `server/test/database.test.js` (12 isolated `node --test` checks)
+- Added scripts (`db:migrate`, `db:seed`, `test`/`test:server`) to `server/package.json` and root `package.json`
+- Added `server/data/` to `.gitignore`
+- Created `docs/DEPLOYMENT_GUIDE.md` and updated `docs/DATABASE_DESIGN.md`, `docs/SYSTEM_ARCHITECTURE.md`, `docs/TESTING_STRATEGY.md`, `docs/DEMO_DATA_PLAN.md`, and root memory docs.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run test`: **PASS** (`12/12`, `0` failed, `1202.712ms`)
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 1 | Skipped: 0`, `001_initial_schema`)
+- `npm.cmd --prefix server run db:seed` (1st run): **PASS** (`stores:1, users:1, suppliers:15, products:150, batches:300, purchases:15, purchase_items:300, sales:432, sale_items:2341, stock_movements:2641, stockout_events:8, alerts:5, alert_actions:1`)
+- `npm.cmd --prefix server run db:seed` (2nd run): **PASS** (`Skipped (already seeded): true`, identical counts)
+- Live `GET /api/health`: **PASS** (`HTTP 200`, `databaseConfigured: true`, `databaseStatus: "connected"`, `databaseMode: "local"`)
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `1655 modules`, `8.23s`)
+
+**Notes / Follow-ups:**
+- On Windows, temp SQLite handle release can briefly throw `EPERM` on `fs.rmSync`; wrapped in `try/catch` with retries in `database.test.js`.
+- Stopped after Phase 2; ready for Phase 3.
+
+---
+
 ## 2026-12-26 — Phase 1: Application UI and User Experience
 
 **Goal:** Build a polished, commercial-grade, responsive light-theme retail SaaS interface with Login/Registration UI, 11-item sidebar navigation, honest Dashboard empty states, and placeholder pages for planned modules — without implementing database, auth, billing, inventory, barcode, or AI logic.

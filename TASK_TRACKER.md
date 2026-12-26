@@ -38,16 +38,25 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 
 ---
 
-## Phase 2 — Core Data, Auth & Master Data (`Pending`)
+## Phase 2 — Database Foundation, Schema & Demo Data (`Complete`)
 
-- [ ] Configure local libSQL dev database (`file:./local.db`) and/or Turso credentials in `server/.env`
-- [ ] Create SQL schema migrations for all 13 tables & planned indexes (`PRAGMA foreign_keys = ON`)
-- [ ] Build migration runner script inside `server/src/db/`
-- [ ] Create idempotent single-store bootstrap seed (`STORE-001` + owner account)
-- [ ] Implement authentication basics (hashed passwords, login/logout/session or JWT middleware)
-- [ ] Implement `products` repository, service, validator, controller, routes, and basic UI CRUD
-- [ ] Implement `suppliers` repository, service, validator, controller, routes, and basic UI CRUD
-- [ ] Add automated unit/integration tests for schema constraints and CRUD endpoints
+- [x] Configure centralized async `@libsql/client` helper with local file dev default and Turso production compatibility
+- [x] Create versioned SQL migration `001_initial_schema.sql` (13 tables, `is_demo`, partial unique barcode index, FK/CHECK constraints, indexes)
+- [x] Build transactional idempotent migration runner (`server/src/db/migrate.js`) with `schema_migrations` table
+- [x] Build deterministic, repeatable demo seed (`server/src/db/seedData.js`, `seed.js`: 1 store, 1 user, 15 suppliers, 150 products, 300 batches, 90-day sales, purchases, 2,641 stock movements, 8 stockouts, 5 alerts, 1 alert action)
+- [x] Upgrade `GET /api/health` to report live database connectivity without leaking URLs/credentials
+- [x] Add 12 isolated automated database tests (`server/test/database.test.js`) — `12/12 PASS`
+- [x] Add `docs/DEPLOYMENT_GUIDE.md` and update all project docs & memory files
+- [x] Verify `db:migrate`, repeated `db:seed`, `npm run test:server`, live `/api/health`, and `client/` Vite build
+
+---
+
+## Phase 3 — Auth & Core Master Data APIs/UI (`Pending`)
+
+- [ ] Implement real backend authentication (password verification, session/JWT middleware)
+- [ ] Implement `products` repository, service, validator, controller, routes, and UI CRUD
+- [ ] Implement `suppliers` repository, service, validator, controller, routes, and UI CRUD
+- [ ] Add automated API tests for auth, products, and suppliers
 
 ## Phase 2 — Batch Inventory & Purchases (`Pending`)
 

@@ -9,6 +9,9 @@
     "start:server": "npm --prefix server run start",
     "build:client": "npm --prefix client run build",
     "preview:client": "npm --prefix client run preview",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "test:server": "npm --prefix server run test",
     "install:all": "npm --prefix server install && npm --prefix client install"
   },
   "engines": {

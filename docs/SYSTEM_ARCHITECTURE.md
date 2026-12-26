@@ -71,7 +71,9 @@ Strict downward dependency flow keeps the backend modular, testable, and maintai
 ## 4. API Design Conventions
 
 - **Base path:** `/api`
-- **Health endpoint:** `GET /api/health` → `{ status, service, environment, timestamp, uptimeSeconds }`
+- **Health endpoint:** `GET /api/health` → `{ status, service, environment, databaseConfigured, databaseStatus, databaseMode, timestamp, uptimeSeconds }` (returns HTTP `200` when connected or unconfigured, HTTP `503` with `status: "degraded"` when a configured database fails `SELECT 1`; never leaks URLs, tokens, or credentials)
+- **Database connection:** Centralized in `server/src/config/db.js` (`createDbClient`, `getDbClient`, `enableForeignKeys`, `checkDatabaseHealth`). Defaults to a local libSQL file (`server/data/kiranaiq-dev.db`) in non-production when `TURSO_DATABASE_URL` is unset.
+- **Migrations & seed:** Versioned SQL migrations live in `server/src/db/migrations/` (run via `server/src/db/migrate.js` with a `schema_migrations` table); deterministic demo seeding lives in `server/src/db/seedData.js` and `server/src/db/seed.js`.
 - **Response consistency:** Return JSON payloads; errors follow:
   ```json
   {

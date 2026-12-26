@@ -6,7 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 2: Turso/libSQL migrations, single-store seed, real backend auth, and product/supplier CRUD.
+- Phase 3: Real backend auth and `products`/`suppliers` CRUD APIs & UI.
+
+## [0.3.0] - 2026-12-26
+
+### Added (Phase 2 — Database Foundation, Schema and Demo Data)
+- **Database config:** Centralized `@libsql/client` factory with local libSQL file default (`server/data/kiranaiq-dev.db`) for dev and `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` for production; `PRAGMA foreign_keys = ON` enforced on connections.
+- **Versioned migrations:** `server/src/db/migrate.js` with `schema_migrations` tracking and `001_initial_schema.sql` creating all 13 domain tables, `is_demo` markers, partial unique barcode index, and query indexes.
+- **Deterministic demo data:** `server/src/db/seedData.js` and `server/src/db/seed.js` seeding 1 store, 1 admin user, 15 suppliers, 150 products (7 categories, 8 scenarios), 300 batches (distinct expiry dates), 15 purchases, 300 purchase_items, 432 sales (90 days), 2,341 sale_items, 2,641 stock_movements (zero drift), 8 stockout_events, 5 alerts, and 1 alert_action. Idempotent on repeat runs.
+- **DB-aware health endpoint:** `GET /api/health` now reports `databaseStatus` (`connected`/`disconnected`/`unconfigured`) and `databaseMode` without exposing credentials or URLs.
+- **Automated tests:** `server/test/database.test.js` (`12/12` passing checks via `node --test`).
+- **Deployment guide:** `docs/DEPLOYMENT_GUIDE.md`.
 
 ## [0.2.0] - 2026-12-26
 

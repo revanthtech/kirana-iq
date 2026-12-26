@@ -28,6 +28,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Local SQLite / libSQL files
+server/data/
 *.db
 *.db-shm
 *.db-wal

@@ -74,20 +74,27 @@ kiranaiq/
 │       │       └── RegisterPage.jsx
 │       └── services/apiClient.js    # fetchApiHealth()
 ├── server/
-│   ├── package.json                 # type: module; dev uses node --watch
+│   ├── package.json                 # type: module; dev uses node --watch; db:migrate, db:seed, test
+│   ├── test/
+│   │   └── database.test.js         # 12 isolated libSQL database & health checks
 │   └── src/
 │       ├── server.js                # Boots HTTP listener on env.port (default 5000)
 │       ├── app.js                   # Express app factory (CORS, JSON, routes, error layer)
-│       ├── config/env.js            # dotenv + centralized env object
-│       ├── config/db.js             # Lazy getDbClient() for @libsql/client
+│       ├── config/env.js            # dotenv + local libSQL default + remote Turso config
+│       ├── config/db.js             # createDbClient, getDbClient, enableForeignKeys, checkDatabaseHealth
 │       ├── routes/index.js          # Mounts /health under /api
 │       ├── routes/healthRoutes.js
-│       ├── controllers/healthController.js
+│       ├── controllers/healthController.js # Async DB-aware /api/health endpoint
 │       ├── middleware/errorHandler.js # JSON 404 + centralized error handler
-│       ├── services/README.md       # Placeholder for business logic (Phase 1+)
-│       ├── repositories/README.md   # Placeholder for SQL access (Phase 1+)
-│       ├── validators/README.md     # Placeholder for boundary validation (Phase 1+)
-│       └── db/README.md             # Placeholder for migrations & seeds (Phase 1+)
+│       ├── services/README.md       # Placeholder for business logic (Phase 3+)
+│       ├── repositories/README.md   # Placeholder for SQL access (Phase 3+)
+│       ├── validators/README.md     # Placeholder for boundary validation (Phase 3+)
+│       └── db/
+│           ├── migrate.js           # Versioned SQL migration runner (schema_migrations)
+│           ├── migrations/
+│           │   └── 001_initial_schema.sql # 13 tables + indexes + constraints
+│           ├── seedData.js          # Deterministic 150-product / 300-batch / 90-day generator
+│           └── seed.js              # Idempotent demo data seeder
 ├── docs/
 │   ├── PROJECT_PLAN.md
 │   ├── SYSTEM_ARCHITECTURE.md
@@ -149,6 +156,9 @@ Run from repository root (`c:\Users\revan\OneDrive\Desktop\kiranaiq`):
 | Start frontend dev (Vite :5173) | `npm run dev:client` |
 | Build frontend prod (`client/dist/`) | `npm run build:client` |
 | Preview frontend prod build | `npm run preview:client` |
+| Run database migrations | `npm run db:migrate` |
+| Seed deterministic demo data | `npm run db:seed` |
+| Run isolated database tests | `npm run test:server` |
 
 > **Windows PowerShell:** If `npm` is blocked by execution policy (`PSSecurityException`), replace `npm` with `npm.cmd`.
 
@@ -157,7 +167,8 @@ Run from repository root (`c:\Users\revan\OneDrive\Desktop\kiranaiq`):
 See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 0:** Project foundation, docs, health API, React shell *(Complete)*
 - **Phase 1:** Application UI & UX — Login/Register UI, 11-item SaaS sidebar, honest Dashboard, placeholder routes *(Complete)*
-- **Phase 2:** DB migrations, Turso/libSQL wiring, auth basics, store/user/product/supplier CRUD, seed script *(Next)*
+- **Phase 2:** Database foundation — local/Turso libSQL config, 13-table versioned migration, deterministic demo seed, DB-aware `/api/health`, 12 isolated DB tests *(Complete)*
+- **Phase 3:** Backend auth + core master data APIs/UI (`products`, `suppliers`) *(Next)*
 - **Phase 3:** Batch inventory, purchase receiving, `stock_movements` audit ledger
 - **Phase 4:** Billing (POS) & transactional FEFO batch deduction
 - **Phase 5:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine, camera barcode scanning
