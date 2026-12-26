@@ -100,7 +100,8 @@ Strict downward dependency flow keeps the backend modular, testable, and maintai
 - CORS restricts browser access using `CLIENT_ORIGIN` (comma-separated allowlist supported). In addition, `createOriginGuard()` enforces **exact Origin validation** on state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`), and requires `Origin`/`Referer` whenever `COOKIE_SAME_SITE=None` and a session cookie is present.
 - **Sessions & Cookies:** Opaque 256-bit tokens stored only as SHA-256 digests in `sessions`. Cookies are `HttpOnly`, `Path=/`, `SameSite=Lax` (configurable), and `Secure` in production (`__Host-kiranaiq_session`).
 - **Rate Limiting:** Bounded, self-cleaning in-memory sliding-window limiter (`maxEntries = 5000`) on login and registration endpoints. **Limitation:** single-instance process memory only; horizontally scaled deployments should use a shared store (e.g., Redis).
-- **Store Isolation:** Every authenticated query derives `store_id` strictly from `req.auth.storeId` (never request bodies/params). Product `defaultSupplierId` assignments are explicitly verified inside `req.auth.storeId`.
+- **Store Isolation:** Every authenticated query derives `store_id` strictly from `req.auth.storeId` (never request bodies/params). Product `defaultSupplierId` assignments, purchase supplier/product references, and inventory batch adjustments are all explicitly verified inside `req.auth.storeId`.
+- **Inventory Integrity:** All batch creation and `remaining_qty` changes occur atomically with matching `stock_movements` inserts inside `db.transaction('write')`. Concurrent batch adjustments use optimistic compare-and-swap (`ABS(remaining_qty - expected) < 0.00001`) returning `409 STOCK_MODIFIED_CONCURRENTLY` on conflict. Expired batches (`status = 'expired'` or `expiry_date < today` in store timezone) are excluded from `sellableQty`.
 
 ## 7. Deployment Topology (Planned — Render)
 

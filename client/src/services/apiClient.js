@@ -135,3 +135,40 @@ export function archiveSupplier(id) {
 export function restoreSupplier(id) {
   return apiRequest(`/suppliers/${encodeURIComponent(id)}/restore`, { method: 'PATCH' });
 }
+
+// Purchases
+export function fetchPurchases(params = {}) {
+  return apiRequest(`/purchases${buildQueryString(params)}`);
+}
+
+export function fetchPurchaseById(id) {
+  return apiRequest(`/purchases/${encodeURIComponent(id)}`);
+}
+
+export function createPurchase(payload) {
+  return apiRequest('/purchases', { method: 'POST', body: payload });
+}
+
+// Inventory & Stock Movements
+export function fetchInventorySummary(params = {}) {
+  return apiRequest(`/inventory${buildQueryString(params)}`);
+}
+
+export function fetchProductBatches(productId, params = {}) {
+  return apiRequest(`/inventory/products/${encodeURIComponent(productId)}/batches${buildQueryString(params)}`);
+}
+
+export function createOpeningStock(payload) {
+  return apiRequest('/inventory/opening-stock', { method: 'POST', body: payload });
+}
+
+export function adjustBatchStock(batchId, payload) {
+  return apiRequest(`/inventory/batches/${encodeURIComponent(batchId)}/adjust`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function fetchStockMovements(params = {}) {
+  return apiRequest(`/inventory/movements${buildQueryString(params)}`);
+}

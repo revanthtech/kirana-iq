@@ -4,16 +4,16 @@
 
 ## Status
 
-**Current Phase:** Phase 3 — Authentication, Products & Suppliers (**Complete**)
+**Current Phase:** Phase 4 — Batch Inventory, Purchases & Stock Audit Ledger (**Complete**)
 
 Implemented so far:
 - Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files.
-- Turso/libSQL database foundation with versioned migrations (`001` + `002`), deterministic demo seed (`npm run db:seed`), and DB-aware `GET /api/health`.
-- Real cookie-based authentication (`/api/auth/register`, `/login`, `/logout`, `/me`) with async `scrypt`, SHA-256-hashed revocable server-side sessions, exact Origin CSRF guard, bounded rate limiting, and role/store isolation.
-- Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and safe archive/restore APIs + responsive React pages.
-- Dashboard showing live store info while keeping analytics/expiry/stockout sections as honest empty states.
+- Turso/libSQL database foundation with versioned migrations (`001`, `002`, `003`), deterministic demo seed (`npm run db:seed`), and DB-aware `GET /api/health`.
+- Real cookie-based authentication (`/api/auth/register`, `/login`, `/logout`, `/me`) with async `scrypt`, SHA-256-hashed revocable sessions, exact Origin CSRF guard, bounded rate limiting, and role/store isolation.
+- Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and archive/restore APIs + React UI.
+- Atomic multi-item purchase receiving (`/api/purchases`), batch-level inventory summaries separating sellable vs. expired stock, opening stock, concurrent-safe adjustments/write-offs, and read-only `stock_movements` audit ledger (`/api/inventory`) + React `PurchasesPage` and `InventoryPage`.
 
-Billing/POS, batch stock deductions, expiry calculations, demand forecasting, missed-demand detection, barcode scanning, and Gemini AI integration are **not** implemented yet.
+Billing/POS sales deduction, FEFO checkout, expiry risk forecasting, alerts, missed-demand detection, analytics charts, barcode camera scanning, and Gemini AI integration are **not** implemented yet.
 
 ## Technology Stack
 

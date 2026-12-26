@@ -298,3 +298,13 @@ Tracks what the shopkeeper actually did in response to an alert (enabling accoun
   - `idx_suppliers_store_active_name` on `suppliers(store_id, is_active, name)`
   - `idx_products_store_active_category` on `products(store_id, is_active, category, name)`
   - `idx_users_email_lower` (UNIQUE expression index on `users(LOWER(email))`) — case-insensitive email uniqueness.
+
+## 7. Migration 003 — Purchase & Stock Movement Indexes (Phase 4)
+
+- **Migration file:** `server/src/db/migrations/003_inventory_purchase_indexes.sql` (`001` and `002` preserved unmodified).
+- **New indexes:**
+  - `idx_purchases_store_purchased_at` on `purchases(store_id, purchased_at DESC)`
+  - `idx_purchase_items_purchase_id` on `purchase_items(purchase_id)`
+  - `idx_stock_movements_store_created_at` on `stock_movements(store_id, created_at DESC)`
+  - `idx_stock_movements_product_created_at` on `stock_movements(product_id, created_at DESC)`
+- **Operational invariant note:** Because `batches` enforces `CHECK (remaining_qty >= 0 AND remaining_qty <= initial_qty)`, positive `manual_adjustment` updates on an existing batch cannot raise `remaining_qty` above `initial_qty`; net-new stock must be recorded via **Purchase Receipt** or **Opening Stock** (creating a new batch + movement row). Concurrent updates use an optimistic compare-and-swap predicate (`ABS(remaining_qty - expected) < 0.00001`) inside a write transaction.

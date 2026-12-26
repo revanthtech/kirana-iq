@@ -6,7 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 4: Purchase receiving, batch inventory management, and `stock_movements` audit ledger UI/APIs.
+- Phase 5: Billing (POS) & transactional FEFO batch deduction.
+
+## [0.5.0] - 2026-12-26
+
+### Added (Phase 4 — Batch Inventory, Purchases & Stock Audit Ledger)
+- **Migration `003_inventory_purchase_indexes.sql`:** Added query indexes for `purchases`, `purchase_items`, and `stock_movements` (`001` & `002` unmodified).
+- **Purchases API (`/api/purchases`):** Paginated history with search/supplier/status filters, purchase detail with linked batches, and atomic multi-item receiving (decimal qty, perishable expiry requirement, archived item guard, server-calculated integer-paise totals).
+- **Inventory & Audit Ledger API (`/api/inventory`):** Product summaries strictly excluding expired stock from sellable totals, FEFO batch breakdowns, opening stock, concurrent-safe optimistic CAS adjustments/write-offs with mandatory reasons (allowed on archived products), and filterable read-only `stock_movements` ledger.
+- **Frontend:** `PurchasesPage` + `PurchaseFormModal`, `InventoryPage` (`Stock & Batches` expandable table + `Movement Ledger` tab) + `OpeningStockModal` + `BatchAdjustmentModal`.
+- **Tests:** Added `purchases.test.js` (6) & `inventory.test.js` (6) — total **`41/41 PASS`**.
+
+### Fixed
+- Removed duplicate Phase 2 heading in `TASK_TRACKER.md` and aligned phase numbering across `docs/FEATURE_ROADMAP.md` and `client/src/config/navigation.js`.
 
 ## [0.4.0] - 2026-12-26
 

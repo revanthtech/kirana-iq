@@ -3,6 +3,8 @@ import AppLayout from '../components/layout/AppLayout.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
 import ProductsPage from '../pages/ProductsPage.jsx';
 import SuppliersPage from '../pages/SuppliersPage.jsx';
+import InventoryPage from '../pages/InventoryPage.jsx';
+import PurchasesPage from '../pages/PurchasesPage.jsx';
 import ModulePlaceholderPage from '../pages/ModulePlaceholderPage.jsx';
 import LoginPage from '../pages/auth/LoginPage.jsx';
 import RegisterPage from '../pages/auth/RegisterPage.jsx';
@@ -82,6 +84,8 @@ export default function AppRoutes() {
         <Route path="/dashboard" element={<Navigate to="/" replace />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/suppliers" element={<SuppliersPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/purchases" element={<PurchasesPage />} />
         {placeholderItems.map((item) => (
           <Route
             key={item.key}

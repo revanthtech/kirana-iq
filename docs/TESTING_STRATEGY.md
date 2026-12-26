@@ -61,3 +61,9 @@ Run all suites together with `npm.cmd --prefix server run test` (`29/29` tests a
 - `server/test/auth.test.js` (8 tests) — atomic registration (store + owner + hashed session), SHA-256 token storage, case-insensitive duplicate email blocking, rejection of privileged `role`/`storeId` fields, compatibility with seeded demo user, identical generic `401` errors (unknown/wrong/inactive), logout revocation & expired session rejection, exact Origin CSRF guard (including `SameSite=None`), and bounded `429` rate limiting.
 - `server/test/products.test.js` (5 tests) — unauth `401`, cashier read-only `403`, search/filters/pagination/allowlisted sorting, validation & duplicate SKU/barcode (`409`), archive/restore preserving historical batches/sales, and cross-store isolation including `defaultSupplierId` rejection (`400`).
 - `server/test/suppliers.test.js` (4 tests) — unauth `401`, cashier read-only `403`, CRUD + search + validation + archive/restore preserving purchases & linked product counts, and cross-store isolation (`404`).
+
+## 6. Phase 4 Purchases & Batch Inventory Test Suites
+
+Total across all 6 suites (`npm.cmd --prefix server run test`): **`41/41 PASS`**:
+- `server/test/purchases.test.js` (6 tests) — unauth `401`, cashier read-only `403`, atomic multi-item purchase receiving (decimal qty + server-calculated `totalCostPaise`), full transaction rollback on invalid/archived line items, perishable `expiryDate` requirement, search/filter, and cross-store isolation.
+- `server/test/inventory.test.js` (6 tests) — unauth `401`, cashier read-only `403`, opening stock with decimal qty & movement ledger row, strict exclusion of expired batches from `sellableQty`, `damage_writeoff`/`expiry_writeoff`/`manual_adjustment` + negative/over-initial/missing-reason rejections + adjusting archived-product batches, concurrent adjustment safety with zero ledger drift (`SUM(quantity_delta) == remaining_qty`), movement filtering, and cross-store isolation.

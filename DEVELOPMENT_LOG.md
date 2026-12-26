@@ -4,6 +4,30 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 4: Batch Inventory, Purchases & Stock Audit Ledger
+
+**Goal:** Implement atomic multi-item purchase receiving, batch-level inventory summaries separating sellable vs. expired stock, opening stock, concurrent-safe batch adjustments/write-offs, and a paginated read-only `stock_movements` audit ledger — without starting Billing/POS, expiry forecasting, alerts, charts, barcode scanning, or AI.
+
+**Key changes:**
+- **Migration `003_inventory_purchase_indexes.sql`** (`001` & `002` preserved unmodified): added query indexes on `purchases`, `purchase_items`, and `stock_movements`.
+- **Backend utilities & repositories:** `utils/date.js` (`getTodayIsoDate`, `roundQty`), `purchaseRepository.js`, `batchRepository.js` (with `updateBatchRemainingQtyIfUnchanged` CAS guard), `stockMovementRepository.js`.
+- **Backend validators, services, controllers, routes:** `purchaseValidator.js`, `purchaseService.js`, `purchaseController.js`, `purchaseRoutes.js`, `inventoryValidator.js`, `inventoryService.js`, `inventoryController.js`, `inventoryRoutes.js`; mounted `/purchases` and `/inventory` in `routes/index.js`.
+- **Frontend UI:** Extended `apiClient.js`; created `PurchaseFormModal.jsx`, `PurchasesPage.jsx`, `OpeningStockModal.jsx`, `BatchAdjustmentModal.jsx`, `InventoryPage.jsx` (`Stock & Batches` + `Movement Ledger` tabs); wired in `AppRoutes.jsx` and `navigation.js`.
+- **Docs & tracker cleanup:** Updated `docs/FEATURE_ROADMAP.md` (aligned Phases 0–8) and removed duplicate Phase 2 heading in `TASK_TRACKER.md`; updated all memory files, `DATABASE_DESIGN.md`, `SYSTEM_ARCHITECTURE.md`, `TESTING_STRATEGY.md`, and `README.md`.
+- **Tests:** Added `server/test/purchases.test.js` (6 tests) and `server/test/inventory.test.js` (6 tests); updated `database.test.js` for migration `003`.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 1 | Skipped: 2`, repeat run `Applied: 0 | Skipped: 3`).
+- `npm.cmd --prefix server run test`: **PASS** (`41/41`, `0` failed, `6250.8179ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `1666 modules`, `index-BbWOkNrv.css 32.34 kB`, `index-DepoUVRC.js 405.35 kB`, `9.16s`).
+- Live `GET /api/health` → **HTTP 200** (`databaseStatus: "connected"`, `databaseMode: "local"`); unauth `/api/purchases` & `/api/inventory` → **HTTP 401**.
+
+**Known limitations noted:**
+- Purchase & Opening Stock modal product dropdowns currently fetch `limit: 100` active products; upgrade to server-backed searchable picker for catalogs >100 SKUs (the demo store has 150).
+- Live Chrome browser walkthrough was not run in this CLI session (`DevToolsActivePort ENOENT`).
+
+---
+
 ## 2026-12-26 — Phase 3: Real Authentication, Products & Suppliers Management
 
 **Goal:** Implement the approved architecture & security plan: revocable cookie-based auth compatible with the Phase 2 seeded demo user, strict store-isolated `products` and `suppliers` APIs, CSRF Origin validation, bounded rate limiting, and live frontend integration (Login, Register, Products, Suppliers) while leaving future billing/inventory/AI modules untouched.

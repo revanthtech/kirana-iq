@@ -1,52 +1,54 @@
 # KiranaIQ — Feature Roadmap
 
-> **Current status:** Phase 0 (Project Foundation) complete. All features below are planned for Phases 1–7.
+> **Current status:** Phase 4 (Batch Inventory, Purchases & Stock Audit Ledger) **Complete**. Phases 5–8 below are pending.
 
-## Phase 1 — Core Data & Auth Foundation
-- Turso/libSQL connection helper, schema migration runner, and seed script.
-- Single-store bootstrap (`stores` + initial `owner` user).
-- Authentication basics (hashed passwords, session/JWT strategy).
-- Product catalog CRUD (SKU, barcode, category, unit, MRP, selling price, reorder level, perishable flag).
-- Supplier management CRUD (including lead time days).
+## Phase 0 — Project Foundation (`Complete`)
+- Monorepo scaffold (`client/`, `server/`, `docs/`), root scripts, `.env.example`, `.gitignore`.
+- Modular Express 5 API with `/api/health` and React 19 + Vite 6 + Tailwind v4 shell.
+- Permanent root project memory system (`PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`).
 
-## Phase 2 — Batch Inventory & Purchases
-- Purchase receiving workflow (`purchases` + `purchase_items`).
-- Automatic creation of `batches` with expiry date and initial quantity.
-- Auditable `stock_movements` entries for opening stock, receipts, write-offs, and manual adjustments.
-- Inventory view showing product total stock alongside expandable batch-level expiry breakdown.
+## Phase 1 — Application UI & User Experience (`Complete`)
+- Light-theme commercial retail SaaS shell with 11-item responsive sidebar/drawer.
+- Login & Registration UI pages, honest Dashboard empty states, and reusable placeholder pages.
 
-## Phase 3 — Billing (POS) & FEFO Deduction
+## Phase 2 — Database Foundation, Schema & Demo Data (`Complete`)
+- Centralized Turso/libSQL connection helper with local dev file default (`server/data/kiranaiq-dev.db`).
+- Versioned SQL migration runner (`schema_migrations`) and `001_initial_schema.sql` (13 domain tables + constraints + indexes).
+- Deterministic, repeatable demo dataset (1 store, 1 admin user, 15 suppliers, 150 products, 300 batches, 90 days of sales, 2,641 stock movements).
+- DB-aware `/api/health` endpoint and 12 isolated database tests.
+
+## Phase 3 — Real Authentication, Products & Suppliers (`Complete`)
+- Migration `002_auth_sessions_and_supplier_status.sql` (`sessions`, `suppliers.is_active`, unique `LOWER(email)`).
+- Async `scrypt` password hashing (demo-user compatible), revocable SHA-256-hashed DB sessions, `HttpOnly`/`SameSite`/`Secure` cookies, exact Origin CSRF guard, bounded rate limiting, and role middleware.
+- Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and archive/restore APIs + React UI.
+
+## Phase 4 — Batch Inventory, Purchases & Stock Audit Ledger (`Complete`)
+- Migration `003_inventory_purchase_indexes.sql` (query indexes for purchases and stock movements).
+- Atomic multi-item purchase receiving (`purchases`, `purchase_items`, `batches`, `stock_movements`).
+- Product-level inventory summary separating sellable vs. expired stock, expandable batch breakdowns, opening stock, and concurrent-safe batch adjustments/write-offs with mandatory reasons.
+- Paginated, filterable read-only `stock_movements` audit ledger + React `PurchasesPage` and `InventoryPage`.
+
+## Phase 5 — Billing (POS) & FEFO Deduction (`Pending`)
 - Fast, responsive billing screen for laptop/tablet.
-- Multi-product cart with live total/discount calculation (validated server-side).
+- Multi-product cart with server-validated discounts and integer-paise totals.
 - Transactional FEFO (First-Expired, First-Out) batch deduction creating linked `sale_items` and `stock_movements`.
 - Bill history and basic receipt view.
 
-## Phase 4 — Stockouts & Intelligence Engine
+## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Pending`)
 - Quick stockout/missed-demand logging (`stockout_events`) distinct from sales.
-- Backend services computing:
-  - Daily/weekly sales velocity per product.
-  - Days-of-stock remaining.
-  - Expiry risk score (batch remaining qty vs. velocity before expiry).
-  - Reorder recommendation quantities factoring lead time and missed demand.
+- Backend services computing daily/weekly sales velocity, days-of-stock remaining, expiry risk scores, and reorder recommendations factoring lead time and missed demand.
 - Persistent `alerts` and shopkeeper `alert_actions` tracking.
 
-## Phase 5 — Dashboards, Trends & Barcode Scanning
-- Executive dashboard with clear semantic status indicators (Healthy, Low Stock, Expiring Soon, Expired, Out of Stock).
+## Phase 7 — Dashboards, Trends & Barcode Scanning (`Pending`)
+- Executive dashboard with real semantic status indicators (upgrade Recharts v2 → v3).
 - Recharts visualizations: sales trends, category breakdown, expiry exposure, and stockout frequency.
-- Browser camera-based barcode scanning for quick product lookup, receiving, and billing.
+- Browser camera-based barcode scanning for product lookup, receiving, and billing.
 
-## Phase 6 — Gemini AI Assistant
-- Natural-language explanations for alerts and daily store briefings powered by Gemini API.
-- Grounded strictly in deterministic backend metrics (`metrics_snapshot_json`) — no invented numbers.
-- Actionable phrasing tailored to small Indian retail workflows.
-
-## Phase 7 — Testing, Hardening & Deployment
-- Comprehensive automated unit, integration, and UI smoke tests.
-- Error boundary polish, loading/empty states, and security review.
-- Demo data rehearsal and production deployment on Render + Turso.
+## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Pending`)
+- Natural-language explanations and daily briefings powered by Gemini API grounded strictly in `metrics_snapshot_json`.
+- End-to-end hardening, error boundaries, security review, and production deployment on Render + Turso.
 
 ## Future Horizon (Post-v1 SaaS)
 - Multi-store switching & consolidated reporting (leveraging existing `store_id` columns).
-- Role-based access for cashiers/managers.
+- Role-based invite workflow for cashiers/managers.
 - GST invoice formatting and WhatsApp/SMS alert digests.
-- Automated supplier purchase order exports.

@@ -44,8 +44,8 @@ export const NAV_ITEMS = [
     to: '/inventory',
     icon: Boxes,
     section: 'Operations',
-    implemented: false,
-    plannedPhase: 'Phase 3',
+    implemented: true,
+    plannedPhase: 'Phase 4',
     description: 'Inspect batch-level stock quantities, expiry dates, and the stock movement audit ledger.',
     plannedFeatures: [
       'Expandable batch breakdown per product (never collapsed into a single stock count)',
@@ -61,7 +61,7 @@ export const NAV_ITEMS = [
     icon: ReceiptText,
     section: 'Operations',
     implemented: false,
-    plannedPhase: 'Phase 4',
+    plannedPhase: 'Phase 5',
     description: 'Fast counter billing connected to atomic FEFO (First-Expired, First-Out) batch deduction.',
     plannedFeatures: [
       'Responsive laptop and tablet multi-item cart',
@@ -91,8 +91,8 @@ export const NAV_ITEMS = [
     to: '/purchases',
     icon: ShoppingCart,
     section: 'Operations',
-    implemented: false,
-    plannedPhase: 'Phase 3',
+    implemented: true,
+    plannedPhase: 'Phase 4',
     description: 'Record goods received from distributors to create tracked batches and stock inflows.',
     plannedFeatures: [
       'Purchase order and supplier invoice entry',
@@ -167,7 +167,7 @@ export const NAV_ITEMS = [
     icon: Settings,
     section: 'System',
     implemented: false,
-    plannedPhase: 'Phase 2',
+    plannedPhase: 'Future',
     description: 'Configure store profile, currency, timezone, alert thresholds, and operator accounts.',
     plannedFeatures: [
       'Single-store profile (name, code, city, state, INR, Asia/Kolkata)',

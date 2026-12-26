@@ -63,6 +63,7 @@ describe('KiranaIQ Phase 2 Database Foundation', () => {
     assert.deepEqual(result.applied, [
       '001_initial_schema',
       '002_auth_sessions_and_supplier_status',
+      '003_inventory_purchase_indexes',
     ]);
 
     const res = await client.execute(
@@ -80,6 +81,7 @@ describe('KiranaIQ Phase 2 Database Foundation', () => {
     assert.deepEqual(result.skipped, [
       '001_initial_schema',
       '002_auth_sessions_and_supplier_status',
+      '003_inventory_purchase_indexes',
     ]);
   });
 

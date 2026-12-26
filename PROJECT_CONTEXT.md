@@ -56,12 +56,16 @@ kiranaiq/
 │       ├── index.css                # Tailwind v4 import
 │       ├── context/AuthContext.jsx  # Cookie session state (login/register/logout/me)
 │       ├── utils/currency.js        # INR formatting & paise conversion helpers
-│       ├── config/navigation.js     # 11 sidebar routes (Dashboard, Products, Suppliers live)
+│       ├── config/navigation.js     # 11 sidebar routes (Dashboard, Products, Suppliers, Inventory, Purchases live)
 │       ├── routes/AppRoutes.jsx     # ProtectedRoute, GuestOnlyRoute, module routes
 │       ├── components/
 │       │   ├── layout/AppLayout.jsx # Responsive SaaS sidebar drawer, live store/user/logout
 │       │   ├── products/ProductFormModal.jsx
 │       │   ├── suppliers/SupplierFormModal.jsx
+│       │   ├── purchases/PurchaseFormModal.jsx
+│       │   ├── inventory/
+│       │   │   ├── OpeningStockModal.jsx
+│       │   │   └── BatchAdjustmentModal.jsx
 │       │   └── ui/
 │       │       ├── Card.jsx
 │       │       ├── EmptyState.jsx
@@ -72,7 +76,9 @@ kiranaiq/
 │       │   ├── DashboardPage.jsx    # Live store card, honest empty states, live /api/health
 │       │   ├── ProductsPage.jsx     # Full search/filter/sort/paginate/CRUD/archive UI
 │       │   ├── SuppliersPage.jsx    # Full search/filter/paginate/CRUD/archive UI
-│       │   ├── ModulePlaceholderPage.jsx # Placeholder for Phase 4+ modules
+│       │   ├── PurchasesPage.jsx    # Search/filter/history/detail/multi-line receiving UI
+│       │   ├── InventoryPage.jsx    # Stock & Batches + Movement Ledger tabs
+│       │   ├── ModulePlaceholderPage.jsx # Placeholder for Phase 5+ modules
 │       │   ├── HomePage.jsx         # Phase 0 page (retained, unused)
 │       │   └── auth/
 │       │       ├── AuthLayout.jsx
@@ -85,21 +91,27 @@ kiranaiq/
 │   │   ├── database.test.js         # 12 isolated libSQL DB, migration & health tests
 │   │   ├── auth.test.js             # 8 auth, session, CSRF origin & rate-limit tests
 │   │   ├── products.test.js         # 5 product CRUD, validation, archive & isolation tests
-│   │   └── suppliers.test.js        # 4 supplier CRUD, archive & isolation tests
+│   │   ├── suppliers.test.js        # 4 supplier CRUD, archive & isolation tests
+│   │   ├── purchases.test.js        # 6 atomic purchase receiving & isolation tests
+│   │   └── inventory.test.js        # 6 batch inventory, CAS concurrency & ledger tests
 │   └── src/
 │       ├── server.js                # Boots HTTP listener on env.port (default 5000)
 │       ├── app.js                   # Express app factory (CORS, JSON limit, Origin guard, routes)
 │       ├── config/env.js            # dotenv + local libSQL default + cookie/session settings
 │       ├── config/db.js             # createDbClient, getDbClient, enableForeignKeys, checkDatabaseHealth
-│       ├── routes/index.js          # Mounts /health, /auth, /products, /suppliers under /api
+│       ├── routes/index.js          # Mounts /health, /auth, /products, /suppliers, /purchases, /inventory
 │       ├── routes/healthRoutes.js
 │       ├── routes/authRoutes.js
 │       ├── routes/productRoutes.js
 │       ├── routes/supplierRoutes.js
+│       ├── routes/purchaseRoutes.js
+│       ├── routes/inventoryRoutes.js
 │       ├── controllers/healthController.js # Async DB-aware /api/health endpoint
 │       ├── controllers/authController.js
 │       ├── controllers/productController.js
 │       ├── controllers/supplierController.js
+│       ├── controllers/purchaseController.js
+│       ├── controllers/inventoryController.js
 │       ├── middleware/errorHandler.js # JSON 404 + centralized error handler (supports details)
 │       ├── middleware/authMiddleware.js # requireAuth & requireRole
 │       ├── middleware/originCheck.js # Exact Origin CSRF guard
@@ -107,27 +119,36 @@ kiranaiq/
 │       ├── services/
 │       │   ├── authService.js
 │       │   ├── productService.js
-│       │   └── supplierService.js
+│       │   ├── supplierService.js
+│       │   ├── purchaseService.js
+│       │   └── inventoryService.js
 │       ├── repositories/
 │       │   ├── storeRepository.js
 │       │   ├── userRepository.js
 │       │   ├── sessionRepository.js
 │       │   ├── productRepository.js
-│       │   └── supplierRepository.js
+│       │   ├── supplierRepository.js
+│       │   ├── purchaseRepository.js
+│       │   ├── batchRepository.js
+│       │   └── stockMovementRepository.js
 │       ├── validators/
 │       │   ├── authValidator.js
 │       │   ├── productValidator.js
-│       │   └── supplierValidator.js
+│       │   ├── supplierValidator.js
+│       │   ├── purchaseValidator.js
+│       │   └── inventoryValidator.js
 │       ├── utils/
 │       │   ├── AppError.js
 │       │   ├── password.js          # Async scrypt + timingSafeEqual (demo hash compatible)
 │       │   ├── cookies.js           # SHA-256 token hash + HttpOnly/SameSite/Secure helpers
+│       │   ├── date.js              # Store-timezone YYYY-MM-DD + roundQty helpers
 │       │   └── dbResolver.js
 │       └── db/
 │           ├── migrate.js           # Versioned SQL migration runner (schema_migrations)
 │           ├── migrations/
 │           │   ├── 001_initial_schema.sql # 13 tables + indexes + constraints
-│           │   └── 002_auth_sessions_and_supplier_status.sql # sessions, suppliers.is_active, LOWER(email) unique
+│           │   ├── 002_auth_sessions_and_supplier_status.sql # sessions, suppliers.is_active, LOWER(email) unique
+│           │   └── 003_inventory_purchase_indexes.sql # purchase & stock_movement indexes
 │           ├── seedData.js          # Deterministic 150-product / 300-batch / 90-day generator
 │           └── seed.js              # Idempotent demo data seeder
 ├── docs/
@@ -204,7 +225,8 @@ See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 1:** Application UI & UX — Login/Register UI, 11-item SaaS sidebar, honest Dashboard, placeholder routes *(Complete)*
 - **Phase 2:** Database foundation — local/Turso libSQL config, 13-table versioned migration, deterministic demo seed, DB-aware `/api/health`, 12 isolated DB tests *(Complete)*
 - **Phase 3:** Real authentication (scrypt + revocable HttpOnly sessions + CSRF Origin guard + rate limiting) & store-scoped `products` / `suppliers` CRUD APIs and UI *(Complete)*
-- **Phase 4:** Batch inventory, purchase receiving, `stock_movements` audit ledger *(Next)*
-- **Phase 5:** Billing (POS) & transactional FEFO batch deduction
-- **Phase 6:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine, camera barcode scanning
-- **Phase 7:** Gemini AI grounded explanations, comprehensive hardening, Render + Turso deployment
+- **Phase 4:** Batch inventory, purchase receiving, `stock_movements` audit ledger *(Complete)*
+- **Phase 5:** Billing (POS) & transactional FEFO batch deduction *(Next)*
+- **Phase 6:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine
+- **Phase 7:** Recharts dashboards, trends & camera barcode scanning
+- **Phase 8:** Gemini AI grounded explanations, hardening & Render + Turso deployment
