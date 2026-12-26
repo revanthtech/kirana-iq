@@ -28,8 +28,8 @@ export const NAV_ITEMS = [
     to: '/products',
     icon: Package,
     section: 'Operations',
-    implemented: false,
-    plannedPhase: 'Phase 2',
+    implemented: true,
+    plannedPhase: 'Phase 3',
     description: 'Manage your store catalog, SKUs, barcodes, pricing, and reorder thresholds.',
     plannedFeatures: [
       'Product catalog CRUD with SKU and EAN/UPC barcode fields',
@@ -76,8 +76,8 @@ export const NAV_ITEMS = [
     to: '/suppliers',
     icon: Truck,
     section: 'Operations',
-    implemented: false,
-    plannedPhase: 'Phase 2',
+    implemented: true,
+    plannedPhase: 'Phase 3',
     description: 'Maintain distributor contacts, delivery schedules, and replenishment lead times.',
     plannedFeatures: [
       'Supplier directory with phone, email, and delivery notes',

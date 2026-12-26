@@ -1,21 +1,27 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Info, CheckCircle2 } from 'lucide-react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { AlertCircle } from 'lucide-react';
 import AuthLayout from './AuthLayout.jsx';
 import PasswordInput from '../../components/ui/PasswordInput.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+
   const [form, setForm] = useState({ email: '', password: '', remember: false });
   const [errors, setErrors] = useState({});
-  const [submittedNotice, setSubmittedNotice] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
-    setSubmittedNotice(false);
+    setServerError('');
   };
 
   const validate = () => {
@@ -27,22 +33,38 @@ export default function LoginPage() {
     }
     if (!form.password) {
       nextErrors.password = 'Password is required.';
-    } else if (form.password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.';
     }
     return nextErrors;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      setSubmittedNotice(false);
       return;
     }
+
     setErrors({});
-    setSubmittedNotice(true);
+    setServerError('');
+    setSubmitting(true);
+
+    try {
+      await login({
+        email: form.email.trim(),
+        password: form.password,
+        remember: form.remember,
+      });
+      const destination = location.state?.from || '/';
+      navigate(destination, { replace: true });
+    } catch (err) {
+      if (err.details && typeof err.details === 'object') {
+        setErrors(err.details);
+      }
+      setServerError(err.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -58,13 +80,15 @@ export default function LoginPage() {
         </>
       }
     >
-      <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-800">
-        <Info className="h-4 w-4 flex-shrink-0 mt-0.5 text-amber-600" />
-        <p className="leading-relaxed">
-          <strong>UI preview only:</strong> Backend authentication and database setup are pending
-          in a future phase. Form validation works locally, and no credentials are stored or sent.
-        </p>
-      </div>
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-rose-700"
+        >
+          <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5 text-rose-600" />
+          <p className="leading-relaxed">{serverError}</p>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
@@ -114,29 +138,17 @@ export default function LoginPage() {
               onChange={handleChange}
               className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
             />
-            Remember me
+            Keep me signed in (14 days)
           </label>
-          <span className="text-xs text-slate-400" title="Available once backend auth is added">
-            Forgot password? (Soon)
-          </span>
         </div>
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 transition-colors cursor-pointer"
+          disabled={submitting}
+          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-emerald-600/30 transition-colors cursor-pointer"
         >
-          Sign in
+          {submitting ? 'Signing in...' : 'Sign in'}
         </button>
-
-        {submittedNotice && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-800">
-            <CheckCircle2 className="h-4 w-4 flex-shrink-0 mt-0.5 text-emerald-600" />
-            <p className="leading-relaxed">
-              Form validation passed. Live sign-in will be enabled after Turso database setup and
-              backend authentication are implemented.
-            </p>
-          </div>
-        )}
       </form>
     </AuthLayout>
   );

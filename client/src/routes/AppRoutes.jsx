@@ -1,24 +1,87 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
+import ProductsPage from '../pages/ProductsPage.jsx';
+import SuppliersPage from '../pages/SuppliersPage.jsx';
 import ModulePlaceholderPage from '../pages/ModulePlaceholderPage.jsx';
 import LoginPage from '../pages/auth/LoginPage.jsx';
 import RegisterPage from '../pages/auth/RegisterPage.jsx';
+import { LoadingState } from '../components/ui/Feedback.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { NAV_ITEMS } from '../config/navigation.js';
 
 const placeholderItems = NAV_ITEMS.filter((item) => !item.implemented);
 
+function ProtectedRoute({ children }) {
+  const { status } = useAuth();
+  const location = useLocation();
+
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <LoadingState label="Checking your session..." />
+      </div>
+    );
+  }
+
+  if (status !== 'authenticated') {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  return children;
+}
+
+function GuestOnlyRoute({ children }) {
+  const { status } = useAuth();
+
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <LoadingState label="Loading workspace..." />
+      </div>
+    );
+  }
+
+  if (status === 'authenticated') {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Standalone auth UI preview pages */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      {/* Guest-only auth pages */}
+      <Route
+        path="/login"
+        element={
+          <GuestOnlyRoute>
+            <LoginPage />
+          </GuestOnlyRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <GuestOnlyRoute>
+            <RegisterPage />
+          </GuestOnlyRoute>
+        }
+      />
 
-      {/* Main application shell */}
-      <Route element={<AppLayout />}>
+      {/* Protected application shell */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route path="/" element={<DashboardPage />} />
         <Route path="/dashboard" element={<Navigate to="/" replace />} />
+        <Route path="/products" element={<ProductsPage />} />
+        <Route path="/suppliers" element={<SuppliersPage />} />
         {placeholderItems.map((item) => (
           <Route
             key={item.key}

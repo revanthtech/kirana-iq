@@ -20,8 +20,12 @@ This directory is excluded by `.gitignore`.
    - `NODE_ENV=production`
    - `TURSO_DATABASE_URL=libsql://<your-db-name>.turso.io`
    - `TURSO_AUTH_TOKEN=<your-turso-token>`
-   - `CLIENT_ORIGIN=https://<your-frontend-domain>`
+   - `CLIENT_ORIGIN=https://<your-frontend-domain>` (comma-separated list supported for exact origin allowlisting)
+   - `COOKIE_SAME_SITE=none` *(required if frontend and backend live on separate `.onrender.com` subdomains, which are cross-site; automatically enforces `Secure` and `__Host-` cookie prefix. Use `lax` when sharing a custom apex domain.)*
+   - `SESSION_TTL_HOURS=24` *(optional)*
+   - `REMEMBER_SESSION_TTL_DAYS=14` *(optional)*
    - `PORT=5000` (or let Render assign `PORT`)
+   - Note: Production runs `app.set('trust proxy', 1)` so rate limiting reads client IP accurately behind Render's proxy. In-memory rate limiting is single-instance only.
 4. Run migrations against the production database:
    ```bash
    npm --prefix server run db:migrate

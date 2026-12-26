@@ -97,7 +97,10 @@ Strict downward dependency flow keeps the backend modular, testable, and maintai
 - All secrets (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GEMINI_API_KEY`) live strictly in backend environment variables — never in `client/` or Git.
 - Only `VITE_`-prefixed public values (like `VITE_API_BASE_URL`) are exposed to the React bundle.
 - SQL queries must always use bound parameters via `@libsql/client` to prevent SQL injection.
-- CORS restricts browser access using `CLIENT_ORIGIN`.
+- CORS restricts browser access using `CLIENT_ORIGIN` (comma-separated allowlist supported). In addition, `createOriginGuard()` enforces **exact Origin validation** on state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`), and requires `Origin`/`Referer` whenever `COOKIE_SAME_SITE=None` and a session cookie is present.
+- **Sessions & Cookies:** Opaque 256-bit tokens stored only as SHA-256 digests in `sessions`. Cookies are `HttpOnly`, `Path=/`, `SameSite=Lax` (configurable), and `Secure` in production (`__Host-kiranaiq_session`).
+- **Rate Limiting:** Bounded, self-cleaning in-memory sliding-window limiter (`maxEntries = 5000`) on login and registration endpoints. **Limitation:** single-instance process memory only; horizontally scaled deployments should use a shared store (e.g., Redis).
+- **Store Isolation:** Every authenticated query derives `store_id` strictly from `req.auth.storeId` (never request bodies/params). Product `defaultSupplierId` assignments are explicitly verified inside `req.auth.storeId`.
 
 ## 7. Deployment Topology (Planned — Render)
 

@@ -4,6 +4,34 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 3: Real Authentication, Products & Suppliers Management
+
+**Goal:** Implement the approved architecture & security plan: revocable cookie-based auth compatible with the Phase 2 seeded demo user, strict store-isolated `products` and `suppliers` APIs, CSRF Origin validation, bounded rate limiting, and live frontend integration (Login, Register, Products, Suppliers) while leaving future billing/inventory/AI modules untouched.
+
+**Key changes:**
+- **Database migration `002_auth_sessions_and_supplier_status.sql`** (`001` untouched): added `sessions`, `suppliers.is_active`, query indexes, and unique `LOWER(email)` index.
+- **Backend shared security utilities:** `AppError.js`, `password.js` (async `scrypt` + `timingSafeEqual` + dummy verification), `cookies.js` (SHA-256 token hashing + `HttpOnly`/`SameSite`/`Secure`/`__Host-` helpers), `dbResolver.js`, `originCheck.js` (exact Origin validation, required for `SameSite=None` + cookies), `rateLimiter.js` (bounded self-cleaning single-instance sliding-window limiter).
+- **Backend layered APIs:**
+  - Auth: `storeRepository`, `userRepository`, `sessionRepository`, `authValidator`, `authService`, `authMiddleware`, `authController`, `authRoutes`.
+  - Suppliers: `supplierRepository`, `supplierValidator`, `supplierService`, `supplierController`, `supplierRoutes`.
+  - Products: `productRepository`, `productValidator`, `productService`, `productController`, `productRoutes`.
+  - Mounted `/auth`, `/products`, `/suppliers` in `routes/index.js`; updated `app.js` (`100kb` JSON limit, `trust proxy` in prod, `createOriginGuard()`, dynamic CORS allowlist) and `errorHandler.js` (`details` support on `4xx`).
+- **Frontend integration:** `currency.js`, upgraded `apiClient.js` (`credentials: 'include'`), `AuthContext.jsx`, `ProtectedRoute`/`GuestOnlyRoute`, real `LoginPage`/`RegisterPage` (preview banners removed), live store/user/logout in `AppLayout`, live store card in `DashboardPage` (analytics cards remain honest empty states), `ProductsPage` + `ProductFormModal`, `SuppliersPage` + `SupplierFormModal`.
+- **Tests:** Added `server/test/auth.test.js`, `products.test.js`, `suppliers.test.js`, and updated `database.test.js` for migration `002`.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 1 | Skipped: 1`, then repeat run `Applied: 0 | Skipped: 2`).
+- `npm.cmd --prefix server run test`: **PASS** (`29/29`, `0` failed, `5703.9967ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `1661 modules`, `index-CPW4Efiy.css 30.78 kB`, `index-Cx7E2XcJ.js 354.29 kB`, `9.07s`).
+- Live `GET /api/health` → **HTTP 200** (`databaseStatus: "connected"`, `databaseMode: "local"`); unauthenticated `GET /api/auth/me` → **HTTP 401** (`UNAUTHORIZED`).
+
+**Notes / Limitations:**
+- In-memory rate limiter is single-instance only (documented in `SYSTEM_ARCHITECTURE.md` & `DEPLOYMENT_GUIDE.md`).
+- No new npm dependencies were added.
+- Manual interactive browser smoke check remains a recommended post-phase check.
+
+---
+
 ## 2026-12-26 — Phase 2: Database Foundation, Schema and Demo Data
 
 **Goal:** Implement a reliable Turso/libSQL-compatible database foundation with centralized async config, versioned SQL migrations for all 13 tables, deterministic idempotent demo seeding, DB-aware `/api/health`, and isolated automated tests — without building product/billing/AI UI workflows.

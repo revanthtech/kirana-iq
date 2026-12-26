@@ -4,18 +4,16 @@
 
 ## Status
 
-**Current Phase:** Phase 2 — Database Foundation, Schema and Demo Data (**Complete**)
+**Current Phase:** Phase 3 — Authentication, Products & Suppliers (**Complete**)
 
 Implemented so far:
 - Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files.
-- Commercial-style, responsive light-theme React SaaS UI (Login/Registration UI preview, 11-item sidebar, honest Dashboard empty states, placeholder pages).
-- Turso/libSQL-compatible database foundation:
-  - Automatic local dev libSQL file (`server/data/kiranaiq-dev.db`, gitignored) and production Turso support.
-  - Versioned SQL migration runner (`npm run db:migrate`) creating all 13 tables + `schema_migrations`.
-  - Deterministic, repeatable demo data seeder (`npm run db:seed`).
-  - Live DB-aware `GET /api/health` endpoint and 12/12 passing isolated database tests (`npm run test:server`).
+- Turso/libSQL database foundation with versioned migrations (`001` + `002`), deterministic demo seed (`npm run db:seed`), and DB-aware `GET /api/health`.
+- Real cookie-based authentication (`/api/auth/register`, `/login`, `/logout`, `/me`) with async `scrypt`, SHA-256-hashed revocable server-side sessions, exact Origin CSRF guard, bounded rate limiting, and role/store isolation.
+- Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and safe archive/restore APIs + responsive React pages.
+- Dashboard showing live store info while keeping analytics/expiry/stockout sections as honest empty states.
 
-Authentication endpoints, product/supplier management UI, billing workflows, barcode scanning, expiry calculations, forecasting, and Gemini AI integration are **not** implemented yet.
+Billing/POS, batch stock deductions, expiry calculations, demand forecasting, missed-demand detection, barcode scanning, and Gemini AI integration are **not** implemented yet.
 
 ## Technology Stack
 

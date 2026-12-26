@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react';
-import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
-import { Store, Menu, X, LogIn, PanelLeftClose } from 'lucide-react';
+import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Store, Menu, X, LogOut, UserCircle2 } from 'lucide-react';
 import { NAV_ITEMS, NAV_SECTIONS } from '../../config/navigation.js';
 import { fetchApiHealth } from '../../services/apiClient.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../ui/StatusBadge.jsx';
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState('checking');
+  const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, store, logout } = useAuth();
 
   const currentItem =
     NAV_ITEMS.find((item) => item.to === location.pathname) || NAV_ITEMS[0];
@@ -27,8 +31,9 @@ export default function AppLayout() {
   useEffect(() => {
     let active = true;
     fetchApiHealth()
-      .then(() => {
-        if (active) setApiStatus('online');
+      .then((data) => {
+        if (!active) return;
+        setApiStatus(data.databaseStatus === 'disconnected' ? 'degraded' : 'online');
       })
       .catch(() => {
         if (active) setApiStatus('offline');
@@ -37,6 +42,16 @@ export default function AppLayout() {
       active = false;
     };
   }, []);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200">
@@ -66,12 +81,20 @@ export default function AppLayout() {
 
       <div className="px-4 py-3 border-b border-slate-100 flex-shrink-0">
         <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wider font-medium text-slate-400">
-            Store Workspace
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] uppercase tracking-wider font-medium text-slate-400">
+              Store Workspace
+            </p>
+            {store?.isDemo && (
+              <span className="text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                Demo
+              </span>
+            )}
+          </div>
+          <p className="text-xs font-semibold text-slate-800 mt-0.5 truncate">
+            {store?.name || 'Store'}
           </p>
-          <p className="text-xs font-medium text-slate-700 mt-0.5 truncate">
-            Single Store (Setup pending)
-          </p>
+          <p className="text-[11px] text-slate-500 truncate">{store?.code}</p>
         </div>
       </div>
 
@@ -113,7 +136,10 @@ export default function AppLayout() {
                           <span className="truncate">{label}</span>
                         </span>
                         {!implemented && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-slate-300 flex-shrink-0" title="Planned module" />
+                          <span
+                            className="h-1.5 w-1.5 rounded-full bg-slate-300 flex-shrink-0"
+                            title="Planned module"
+                          />
                         )}
                       </>
                     )}
@@ -126,20 +152,24 @@ export default function AppLayout() {
       </nav>
 
       <div className="p-3 border-t border-slate-200 flex-shrink-0 space-y-2">
-        <Link
-          to="/login"
-          className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-        >
-          <LogIn className="h-4 w-4 text-slate-400" />
-          <span>Sign In / Register UI</span>
-        </Link>
-        <div className="px-3 flex items-center justify-between text-[11px] text-slate-400">
-          <span>KiranaIQ v0.1.0</span>
-          <span className="inline-flex items-center gap-1">
-            <PanelLeftClose className="h-3 w-3" />
-            Phase 1 UI
-          </span>
+        <div className="px-2 py-1.5 flex items-center gap-2.5 min-w-0">
+          <UserCircle2 className="h-8 w-8 text-slate-400 flex-shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-slate-800 truncate">{user?.name}</p>
+            <p className="text-[11px] text-slate-500 capitalize truncate">
+              {user?.role} • {user?.email}
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 transition-colors cursor-pointer"
+        >
+          <LogOut className="h-4 w-4" />
+          <span>{loggingOut ? 'Signing out...' : 'Sign out'}</span>
+        </button>
       </div>
     </div>
   );
@@ -192,6 +222,8 @@ export default function AppLayout() {
               variant={
                 apiStatus === 'online'
                   ? 'success'
+                  : apiStatus === 'degraded'
+                  ? 'warning'
                   : apiStatus === 'offline'
                   ? 'danger'
                   : 'neutral'
@@ -200,16 +232,15 @@ export default function AppLayout() {
             >
               {apiStatus === 'online'
                 ? 'API Online'
+                : apiStatus === 'degraded'
+                ? 'DB Disconnected'
                 : apiStatus === 'offline'
                 ? 'API Offline'
                 : 'Checking API'}
             </StatusBadge>
-            <Link
-              to="/login"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              Account
-            </Link>
+            <span className="hidden md:inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 capitalize">
+              {user?.role}
+            </span>
           </div>
         </header>
 

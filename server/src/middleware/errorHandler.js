@@ -8,17 +8,34 @@ export function notFoundHandler(req, res, _next) {
 }
 
 export function errorHandler(err, _req, res, _next) {
-  const statusCode = err.statusCode || 500;
+  const statusCode =
+    err.statusCode || (err.type === 'entity.parse.failed' ? 400 : 500);
   const isServerError = statusCode >= 500;
 
   if (isServerError) {
-    console.error('[KiranaIQ API Error]', err);
+    console.error('[KiranaIQ API Error]', err?.message || 'Unexpected error');
   }
 
-  res.status(statusCode).json({
+  const payload = {
     error: {
-      code: err.code || (isServerError ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR'),
-      message: isServerError ? 'An unexpected server error occurred' : err.message,
+      code:
+        err.code ||
+        (err.type === 'entity.parse.failed'
+          ? 'INVALID_JSON'
+          : isServerError
+          ? 'INTERNAL_SERVER_ERROR'
+          : 'REQUEST_ERROR'),
+      message: isServerError
+        ? 'An unexpected server error occurred'
+        : err.type === 'entity.parse.failed'
+        ? 'Malformed JSON request body'
+        : err.message,
     },
-  });
+  };
+
+  if (!isServerError && err.details) {
+    payload.error.details = err.details;
+  }
+
+  res.status(statusCode).json(payload);
 }

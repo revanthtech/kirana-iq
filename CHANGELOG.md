@@ -6,7 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 3: Real backend auth and `products`/`suppliers` CRUD APIs & UI.
+- Phase 4: Purchase receiving, batch inventory management, and `stock_movements` audit ledger UI/APIs.
+
+## [0.4.0] - 2026-12-26
+
+### Added (Phase 3 — Real Authentication, Products & Suppliers)
+- **Migration `002_auth_sessions_and_supplier_status.sql`:** Added `sessions`, `suppliers.is_active`, query indexes, and unique `LOWER(email)` index (`001` untouched).
+- **Real authentication & security:** `POST /api/auth/register`, `/login`, `/logout`, `GET /api/auth/me` with async `scrypt` (demo-user compatible), SHA-256-hashed revocable DB sessions, `HttpOnly` cookies (`SameSite`/`Secure`/`__Host-`), exact Origin CSRF guard, bounded rate limiting, role guards, and atomic store + owner + session registration.
+- **Products & Suppliers APIs:** Store-scoped repository/service/validator/controller/route layers with search, filters, pagination, allowlisted sorting, integer-paise validation, supplier ownership checks, and non-destructive archive/restore preserving historical rows.
+- **Frontend integration:** `AuthContext`, `ProtectedRoute`/`GuestOnlyRoute`, real Login/Register (preview banners removed), live store/user info & Sign out in `AppLayout`, live store card in `DashboardPage`, and full `ProductsPage` & `SuppliersPage` with modal forms.
+- **Tests:** Expanded to 4 isolated test suites (`29/29 PASS`).
+
+### Fixed / Hardened
+- Enforced exact Origin validation on state-changing requests (required when `SameSite=None` + session cookie).
+- Added `100kb` JSON payload limit and `trust proxy` configuration in production.
+- Replaced hardcoded `CLIENT_ORIGIN` equality with allowlist support.
 
 ## [0.3.0] - 2026-12-26
 

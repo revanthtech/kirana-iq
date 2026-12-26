@@ -52,12 +52,16 @@ kiranaiq/
 │   ├── vite.config.js               # React + Tailwind v4 plugins; /api proxy → localhost:5000
 │   └── src/
 │       ├── main.jsx
-│       ├── App.jsx                  # BrowserRouter wrapper
+│       ├── App.jsx                  # BrowserRouter + AuthProvider wrapper
 │       ├── index.css                # Tailwind v4 import
-│       ├── config/navigation.js     # Single source of truth for 11 sidebar routes
-│       ├── routes/AppRoutes.jsx     # Auth, dashboard, and placeholder module routes
+│       ├── context/AuthContext.jsx  # Cookie session state (login/register/logout/me)
+│       ├── utils/currency.js        # INR formatting & paise conversion helpers
+│       ├── config/navigation.js     # 11 sidebar routes (Dashboard, Products, Suppliers live)
+│       ├── routes/AppRoutes.jsx     # ProtectedRoute, GuestOnlyRoute, module routes
 │       ├── components/
-│       │   ├── layout/AppLayout.jsx # Responsive SaaS sidebar drawer + topbar
+│       │   ├── layout/AppLayout.jsx # Responsive SaaS sidebar drawer, live store/user/logout
+│       │   ├── products/ProductFormModal.jsx
+│       │   ├── suppliers/SupplierFormModal.jsx
 │       │   └── ui/
 │       │       ├── Card.jsx
 │       │       ├── EmptyState.jsx
@@ -65,34 +69,65 @@ kiranaiq/
 │       │       ├── PasswordInput.jsx
 │       │       └── StatusBadge.jsx
 │       ├── pages/
-│       │   ├── DashboardPage.jsx    # Welcome, quick actions, honest empty states, live /api/health
-│       │   ├── ModulePlaceholderPage.jsx # Reusable placeholder for planned modules
-│       │   ├── HomePage.jsx         # Phase 0 page (retained, superseded by DashboardPage)
+│       │   ├── DashboardPage.jsx    # Live store card, honest empty states, live /api/health
+│       │   ├── ProductsPage.jsx     # Full search/filter/sort/paginate/CRUD/archive UI
+│       │   ├── SuppliersPage.jsx    # Full search/filter/paginate/CRUD/archive UI
+│       │   ├── ModulePlaceholderPage.jsx # Placeholder for Phase 4+ modules
+│       │   ├── HomePage.jsx         # Phase 0 page (retained, unused)
 │       │   └── auth/
 │       │       ├── AuthLayout.jsx
-│       │       ├── LoginPage.jsx
-│       │       └── RegisterPage.jsx
-│       └── services/apiClient.js    # fetchApiHealth()
+│       │       ├── LoginPage.jsx    # Real /api/auth/login integration
+│       │       └── RegisterPage.jsx # Real /api/auth/register integration
+│       └── services/apiClient.js    # Centralized fetch wrapper (credentials: 'include')
 ├── server/
 │   ├── package.json                 # type: module; dev uses node --watch; db:migrate, db:seed, test
 │   ├── test/
-│   │   └── database.test.js         # 12 isolated libSQL database & health checks
+│   │   ├── database.test.js         # 12 isolated libSQL DB, migration & health tests
+│   │   ├── auth.test.js             # 8 auth, session, CSRF origin & rate-limit tests
+│   │   ├── products.test.js         # 5 product CRUD, validation, archive & isolation tests
+│   │   └── suppliers.test.js        # 4 supplier CRUD, archive & isolation tests
 │   └── src/
 │       ├── server.js                # Boots HTTP listener on env.port (default 5000)
-│       ├── app.js                   # Express app factory (CORS, JSON, routes, error layer)
-│       ├── config/env.js            # dotenv + local libSQL default + remote Turso config
+│       ├── app.js                   # Express app factory (CORS, JSON limit, Origin guard, routes)
+│       ├── config/env.js            # dotenv + local libSQL default + cookie/session settings
 │       ├── config/db.js             # createDbClient, getDbClient, enableForeignKeys, checkDatabaseHealth
-│       ├── routes/index.js          # Mounts /health under /api
+│       ├── routes/index.js          # Mounts /health, /auth, /products, /suppliers under /api
 │       ├── routes/healthRoutes.js
+│       ├── routes/authRoutes.js
+│       ├── routes/productRoutes.js
+│       ├── routes/supplierRoutes.js
 │       ├── controllers/healthController.js # Async DB-aware /api/health endpoint
-│       ├── middleware/errorHandler.js # JSON 404 + centralized error handler
-│       ├── services/README.md       # Placeholder for business logic (Phase 3+)
-│       ├── repositories/README.md   # Placeholder for SQL access (Phase 3+)
-│       ├── validators/README.md     # Placeholder for boundary validation (Phase 3+)
+│       ├── controllers/authController.js
+│       ├── controllers/productController.js
+│       ├── controllers/supplierController.js
+│       ├── middleware/errorHandler.js # JSON 404 + centralized error handler (supports details)
+│       ├── middleware/authMiddleware.js # requireAuth & requireRole
+│       ├── middleware/originCheck.js # Exact Origin CSRF guard
+│       ├── middleware/rateLimiter.js # Bounded in-memory sliding-window limiter
+│       ├── services/
+│       │   ├── authService.js
+│       │   ├── productService.js
+│       │   └── supplierService.js
+│       ├── repositories/
+│       │   ├── storeRepository.js
+│       │   ├── userRepository.js
+│       │   ├── sessionRepository.js
+│       │   ├── productRepository.js
+│       │   └── supplierRepository.js
+│       ├── validators/
+│       │   ├── authValidator.js
+│       │   ├── productValidator.js
+│       │   └── supplierValidator.js
+│       ├── utils/
+│       │   ├── AppError.js
+│       │   ├── password.js          # Async scrypt + timingSafeEqual (demo hash compatible)
+│       │   ├── cookies.js           # SHA-256 token hash + HttpOnly/SameSite/Secure helpers
+│       │   └── dbResolver.js
 │       └── db/
 │           ├── migrate.js           # Versioned SQL migration runner (schema_migrations)
 │           ├── migrations/
-│           │   └── 001_initial_schema.sql # 13 tables + indexes + constraints
+│           │   ├── 001_initial_schema.sql # 13 tables + indexes + constraints
+│           │   └── 002_auth_sessions_and_supplier_status.sql # sessions, suppliers.is_active, LOWER(email) unique
 │           ├── seedData.js          # Deterministic 150-product / 300-batch / 90-day generator
 │           └── seed.js              # Idempotent demo data seeder
 ├── docs/
@@ -168,9 +203,8 @@ See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 0:** Project foundation, docs, health API, React shell *(Complete)*
 - **Phase 1:** Application UI & UX — Login/Register UI, 11-item SaaS sidebar, honest Dashboard, placeholder routes *(Complete)*
 - **Phase 2:** Database foundation — local/Turso libSQL config, 13-table versioned migration, deterministic demo seed, DB-aware `/api/health`, 12 isolated DB tests *(Complete)*
-- **Phase 3:** Backend auth + core master data APIs/UI (`products`, `suppliers`) *(Next)*
-- **Phase 3:** Batch inventory, purchase receiving, `stock_movements` audit ledger
-- **Phase 4:** Billing (POS) & transactional FEFO batch deduction
-- **Phase 5:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine, camera barcode scanning
-- **Phase 6:** Gemini AI grounded explanations & briefings
-- **Phase 7:** Comprehensive testing, security hardening, Render + Turso deployment
+- **Phase 3:** Real authentication (scrypt + revocable HttpOnly sessions + CSRF Origin guard + rate limiting) & store-scoped `products` / `suppliers` CRUD APIs and UI *(Complete)*
+- **Phase 4:** Batch inventory, purchase receiving, `stock_movements` audit ledger *(Next)*
+- **Phase 5:** Billing (POS) & transactional FEFO batch deduction
+- **Phase 6:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine, camera barcode scanning
+- **Phase 7:** Gemini AI grounded explanations, comprehensive hardening, Render + Turso deployment

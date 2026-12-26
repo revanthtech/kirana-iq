@@ -1,29 +1,43 @@
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env.js';
-import apiRoutes from './routes/index.js';
+import { createApiRoutes } from './routes/index.js';
+import { createOriginGuard } from './middleware/originCheck.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
-export function createApp() {
+export function createApp({ authRouteOptions, originGuardOptions } = {}) {
   const app = express();
+
+  if (env.trustProxy) {
+    app.set('trust proxy', 1);
+  }
 
   app.use(
     cors({
-      origin: env.clientOrigin,
+      origin(origin, callback) {
+        // Allow same-origin / non-browser requests with no Origin header
+        if (!origin) return callback(null, true);
+        if (env.allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
       credentials: true,
     })
   );
-  app.use(express.json());
+
+  app.use(express.json({ limit: '100kb' }));
+  app.use(createOriginGuard(originGuardOptions));
 
   app.get('/', (_req, res) => {
     res.json({
       name: 'KiranaIQ API',
-      phase: 'Phase 0 - Project Foundation',
+      phase: 'Phase 3 - Auth, Products & Suppliers',
       health: '/api/health',
     });
   });
 
-  app.use('/api', apiRoutes);
+  app.use('/api', createApiRoutes({ authRouteOptions }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

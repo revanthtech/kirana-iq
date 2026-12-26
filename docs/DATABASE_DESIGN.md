@@ -287,3 +287,14 @@ Tracks what the shopkeeper actually did in response to an alert (enabling accoun
   - `idx_stock_movements_batch` on `stock_movements(batch_id, created_at)` — batch audit trail.
   - `idx_stockout_events_product_date` on `stockout_events(product_id, observed_at)`.
   - `idx_alerts_store_status` on `alerts(store_id, status, severity)`.
+
+## 6. Migration 002 — Auth Sessions & Supplier Archiving (Phase 3)
+
+- **Migration file:** `server/src/db/migrations/002_auth_sessions_and_supplier_status.sql` (`001_initial_schema.sql` preserved unmodified).
+- **New table `sessions`:** Revocable server-side sessions (`id`, `user_id`, `store_id`, `token_hash UNIQUE` [SHA-256 only, never raw token], `expires_at`, `revoked_at`, `user_agent`, `ip_address`, `created_at`, `last_seen_at`), with `ON DELETE CASCADE` to `users` and `stores`.
+- **Supplier soft-archive:** Added `suppliers.is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))` to preserve historical purchase/batch references.
+- **New indexes:**
+  - `idx_sessions_user_id` on `sessions(user_id)` and `idx_sessions_expires_at` on `sessions(expires_at)`
+  - `idx_suppliers_store_active_name` on `suppliers(store_id, is_active, name)`
+  - `idx_products_store_active_category` on `products(store_id, is_active, category, name)`
+  - `idx_users_email_lower` (UNIQUE expression index on `users(LOWER(email))`) — case-insensitive email uniqueness.

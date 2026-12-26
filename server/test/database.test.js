@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
   'stockout_events',
   'alerts',
   'alert_actions',
+  'sessions',
   'schema_migrations',
 ];
 
@@ -57,10 +58,12 @@ describe('KiranaIQ Phase 2 Database Foundation', () => {
     assert.equal(Number(res.rows[0].ok), 1);
   });
 
-  it('2. runs versioned migrations and creates all 13 tables + schema_migrations', async () => {
+  it('2. runs versioned migrations and creates all 13 domain tables + sessions + schema_migrations', async () => {
     const result = await runMigrations(client);
-    assert.equal(result.applied.length, 1);
-    assert.equal(result.applied[0], '001_initial_schema');
+    assert.deepEqual(result.applied, [
+      '001_initial_schema',
+      '002_auth_sessions_and_supplier_status',
+    ]);
 
     const res = await client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';"
@@ -74,7 +77,10 @@ describe('KiranaIQ Phase 2 Database Foundation', () => {
   it('3. migration runner is idempotent and skips already-applied migrations', async () => {
     const result = await runMigrations(client);
     assert.equal(result.applied.length, 0);
-    assert.deepEqual(result.skipped, ['001_initial_schema']);
+    assert.deepEqual(result.skipped, [
+      '001_initial_schema',
+      '002_auth_sessions_and_supplier_status',
+    ]);
   });
 
   it('4. enforces foreign-key constraints', async () => {

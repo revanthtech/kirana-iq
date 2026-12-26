@@ -53,3 +53,11 @@ Covers 12 checks:
 10. Deterministic demo seed execution and duplicate-prevention on repeat run
 11. `PRAGMA foreign_key_check`, zero stock ledger drift (`SUM(quantity_delta) == remaining_qty` across all 300 batches), and distinct expiry dates per product
 12. `/api/health` reporting accurate `connected` (`200`) and `disconnected` (`503`) states without leaking credentials, paths, or raw error messages
+
+## 5. Phase 3 Auth, Products & Suppliers Test Suites
+
+Run all suites together with `npm.cmd --prefix server run test` (`29/29` tests across 4 files):
+- `server/test/database.test.js` (12 tests) — updated to verify both `001_initial_schema` and `002_auth_sessions_and_supplier_status`, `sessions` table, idempotency, constraints, demo seed reconciliation, and DB health checks.
+- `server/test/auth.test.js` (8 tests) — atomic registration (store + owner + hashed session), SHA-256 token storage, case-insensitive duplicate email blocking, rejection of privileged `role`/`storeId` fields, compatibility with seeded demo user, identical generic `401` errors (unknown/wrong/inactive), logout revocation & expired session rejection, exact Origin CSRF guard (including `SameSite=None`), and bounded `429` rate limiting.
+- `server/test/products.test.js` (5 tests) — unauth `401`, cashier read-only `403`, search/filters/pagination/allowlisted sorting, validation & duplicate SKU/barcode (`409`), archive/restore preserving historical batches/sales, and cross-store isolation including `defaultSupplierId` rejection (`400`).
+- `server/test/suppliers.test.js` (4 tests) — unauth `401`, cashier read-only `403`, CRUD + search + validation + archive/restore preserving purchases & linked product counts, and cross-store isolation (`404`).

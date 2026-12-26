@@ -23,6 +23,7 @@ import EmptyState from '../components/ui/EmptyState.jsx';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
 import { LoadingState, ErrorBanner } from '../components/ui/Feedback.jsx';
 import { fetchApiHealth } from '../services/apiClient.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const QUICK_ACTIONS = [
   {
@@ -71,6 +72,7 @@ const SUMMARY_SLOTS = [
 ];
 
 export default function DashboardPage() {
+  const { user, store } = useAuth();
   const [health, setHealth] = useState({ state: 'loading', data: null, error: null });
 
   const formattedDate = new Intl.DateTimeFormat('en-IN', {
@@ -101,19 +103,21 @@ export default function DashboardPage() {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <StatusBadge variant="neutral">Phase 1 UI Preview</StatusBadge>
+              <StatusBadge variant={store?.isDemo ? 'warning' : 'success'}>
+                {store?.isDemo ? 'Demo Workspace' : 'Active Workspace'}
+              </StatusBadge>
               <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                 <Calendar className="h-3.5 w-3.5" />
                 {formattedDate}
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-              Welcome to KiranaIQ
+              Welcome back{user?.name ? `, ${user.name}` : ''}
             </h2>
             <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-              Your workspace is ready to connect expiry risk, sales velocity, stock availability,
-              missed demand, and purchasing recommendations. Live store metrics will appear here
-              once the database and recording workflows are connected.
+              Manage your products and suppliers below. Analytics, expiry risk, stockout trends,
+              and purchasing intelligence will populate in later phases once billing and inventory
+              transactions are implemented.
             </p>
           </div>
 
@@ -127,16 +131,21 @@ export default function DashboardPage() {
                   Store Information
                 </p>
                 <p className="text-sm font-semibold text-slate-800 mt-0.5 truncate">
-                  Store profile not configured
+                  {store?.name || 'Store'}
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Currency: INR • Timezone: Asia/Kolkata
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {store?.code}
+                  {store?.city ? ` • ${store.city}` : ''}
+                  {store?.state ? `, ${store.state}` : ''}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Currency: {store?.currency || 'INR'} • Timezone: {store?.timezone || 'Asia/Kolkata'}
                 </p>
                 <Link
-                  to="/settings"
+                  to="/products"
                   className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 mt-2"
                 >
-                  Open Settings placeholder
+                  Open Products Catalog
                   <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
@@ -305,10 +314,13 @@ export default function DashboardPage() {
                 </p>
               </div>
             </div>
-            <StatusBadge variant={health.data.databaseConfigured ? 'success' : 'warning'} dot>
-              {health.data.databaseConfigured
-                ? 'Database configured'
-                : 'Database pending configuration'}
+            <StatusBadge
+              variant={health.data.databaseStatus === 'connected' ? 'success' : 'warning'}
+              dot
+            >
+              {health.data.databaseStatus === 'connected'
+                ? `Database connected (${health.data.databaseMode})`
+                : `Database ${health.data.databaseStatus || 'pending'}`}
             </StatusBadge>
           </div>
         )}

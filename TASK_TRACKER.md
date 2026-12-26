@@ -51,12 +51,24 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 
 ---
 
-## Phase 3 — Auth & Core Master Data APIs/UI (`Pending`)
+## Phase 3 — Auth & Core Master Data APIs/UI (`Complete`)
 
-- [ ] Implement real backend authentication (password verification, session/JWT middleware)
-- [ ] Implement `products` repository, service, validator, controller, routes, and UI CRUD
-- [ ] Implement `suppliers` repository, service, validator, controller, routes, and UI CRUD
-- [ ] Add automated API tests for auth, products, and suppliers
+- [x] Create migration `002_auth_sessions_and_supplier_status.sql` (`sessions`, `suppliers.is_active`, `idx_users_email_lower`, query indexes) without modifying `001`
+- [x] Implement async `scrypt` password hashing compatible with seeded demo user + timing-safe comparison
+- [x] Implement revocable server-side sessions (SHA-256 token hash in DB, `HttpOnly`/`SameSite`/`Secure` cookie)
+- [x] Implement exact Origin CSRF guard (`originCheck.js`) and bounded single-instance rate limiter (`rateLimiter.js`)
+- [x] Implement `/api/auth/register`, `/login`, `/logout`, `/me` with atomic registration and role/store escalation protection
+- [x] Implement store-scoped `products` CRUD, search, filters, pagination, allowlisted sorting, archive/restore, and supplier ownership check
+- [x] Implement store-scoped `suppliers` CRUD, search, pagination, archive/restore, and linked product counts
+- [x] Integrate `AuthContext`, `ProtectedRoute`/`GuestOnlyRoute`, real Login/Register (preview banners removed), `ProductsPage`, `SuppliersPage`, and live store info
+- [x] Add automated test suites (`auth.test.js`, `products.test.js`, `suppliers.test.js`, updated `database.test.js`) — `29/29 PASS`
+- [x] Verify `db:migrate` idempotency, `npm run test:server`, `client/` Vite build, and live `/api/health`
+- [x] Update all project docs & memory files
+- [ ] Manual interactive browser smoke check (Login, Register, Products, Suppliers, Sign out)
+
+---
+
+## Phase 4 — Batch Inventory, Purchases & Stock Ledger (`Pending`)
 
 ## Phase 2 — Batch Inventory & Purchases (`Pending`)
 

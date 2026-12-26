@@ -1,59 +1,70 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.3.0`
-**Current phase:** Phase 2 — Database Foundation, Schema and Demo Data (**Complete**)
-**Next phase:** Phase 3 — Authentication & Core Master Data APIs/UI (`products`, `suppliers`) (**Not started**)
+**Current version:** `0.4.0`
+**Current phase:** Phase 3 — Authentication, Products & Suppliers (**Complete**)
+**Next phase:** Phase 4 — Batch Inventory, Purchases & Stock Audit Ledger (**Not started**)
 
 ## 1. Executive Summary
 
-KiranaIQ now has a complete, tested Turso/libSQL-compatible database foundation: automatic local libSQL dev database (`server/data/kiranaiq-dev.db`, gitignored) with production Turso env compatibility, versioned SQL migration runner (`schema_migrations`), all 13 documented domain tables with integrity constraints and indexes, deterministic idempotent demo seeding (1 store, 1 admin user, 15 suppliers, 150 products, 300 batches, 90 days of sales, 2,641 stock movements), a DB-aware `/api/health` endpoint, and 12/12 passing isolated database tests.
+KiranaIQ now has end-to-end real authentication (revocable server-side SHA-256-hashed sessions, `HttpOnly` cookies, exact Origin CSRF guard, bounded rate limiting, async `scrypt` compatible with the seeded demo user), strict store-isolated CRUD APIs for `products` and `suppliers` (with safe soft-archiving), and live frontend integration on Login, Register, Dashboard store info, Products, and Suppliers pages. All 29 isolated backend tests and the Vite production build pass.
 
 ## 2. Implemented Features
 
-### Phase 0 & Phase 1 (Preserved)
-- Monorepo configs, docs, and permanent root project memory system.
-- Commercial light-theme SaaS frontend (`client/`) with Login/Registration UI preview, 11-item responsive sidebar, honest Dashboard empty states, and placeholder pages.
+### Phase 0, 1 & 2 (Preserved)
+- Monorepo configs, docs, and permanent project memory system.
+- Light-theme responsive retail SaaS UI with 11-item sidebar and honest empty states on intelligence/analytics sections.
+- Turso/libSQL foundation, migration `001_initial_schema.sql` (unmodified), deterministic 150-product / 300-batch / 90-day demo seed, and DB-aware `/api/health`.
 
-### Phase 2 — Database Foundation, Schema & Demo Data (New)
-- **Database config (`server/src/config/env.js`, `db.js`):** Centralized async `@libsql/client` factory, `PRAGMA foreign_keys = ON`, local file fallback for non-production, strict `TURSO_DATABASE_URL` requirement in production, and safe `checkDatabaseHealth()` probe.
-- **Versioned migrations (`server/src/db/migrate.js`, `migrations/001_initial_schema.sql`):** Creates `schema_migrations` + all 13 tables (`stores`, `users`, `suppliers`, `products`, `batches`, `purchases`, `purchase_items`, `sales`, `sale_items`, `stock_movements`, `stockout_events`, `alerts`, `alert_actions`), `is_demo` flag, partial unique barcode index, and query indexes.
-- **Deterministic demo data (`server/src/db/seedData.js`, `seed.js`):** Fixed-PRNG, repeatable seed with duplicate-prevention guard (`STORE-001`), covering 7 categories and 8 demand/expiry/stock scenarios with exact `stock_movements` ledger reconciliation.
-- **DB-aware health endpoint (`server/src/controllers/healthController.js`):** Reports `databaseConfigured`, `databaseStatus` (`connected` / `disconnected` / `unconfigured`), and `databaseMode` (`local` / `remote` / `test`) with zero credential/URL leakage. Returns HTTP `503` (`degraded`) if a configured DB fails `SELECT 1`.
-- **Automated tests (`server/test/database.test.js`):** 12 isolated tests using `node --test` against a temporary libSQL database.
-- **Deployment documentation (`docs/DEPLOYMENT_GUIDE.md`):** Local vs. Turso Cloud + Render setup instructions.
+### Phase 3 — Authentication, Products & Suppliers (New)
+- **Migration `002_auth_sessions_and_supplier_status.sql`:** Added `sessions`, `suppliers.is_active`, `idx_suppliers_store_active_name`, `idx_products_store_active_category`, and unique expression index `idx_users_email_lower`.
+- **Auth & Security (`server/src/`):**
+  - `POST /api/auth/register` (atomic store + owner + session creation; rejects privileged `role`/`storeId`/`isDemo` fields; case-insensitive duplicate blocking).
+  - `POST /api/auth/login` (async `scrypt` + `timingSafeEqual`, compatible with Phase 2 demo user; generic `401 INVALID_CREDENTIALS` errors; dummy `scrypt` timing equalization on missing users).
+  - `POST /api/auth/logout` (DB session revocation + cookie clear).
+  - `GET /api/auth/me` (returns sanitized user & store; never exposes `password_hash` or `token_hash`).
+  - `requireAuth`, `requireRole('owner', 'manager')`, exact Origin CSRF guard (enforces Origin/Referer on state-changing requests, required for `SameSite=None` + cookies), and bounded self-cleaning in-memory rate limiters.
+- **Products API (`/api/products`):** Store-scoped list/search/category/perishable/status filters, allowlisted sorting, pagination, create, retrieve, update, archive, restore. Validates SKU, barcode, unit, integer paise, `sellingPricePaise <= mrpPaise`, reorder level, and verifies `defaultSupplierId` belongs to the authenticated store and is active.
+- **Suppliers API (`/api/suppliers`):** Store-scoped list/search/status filters, pagination, create, retrieve, update, archive, restore (preserving purchases/batches and exposing `linkedActiveProductsCount` / `linkedProductsCount`).
+- **Frontend Integration (`client/src/`):**
+  - Upgraded `apiClient.js` (`credentials: 'include'`, `ApiError`, modular helpers) and added `currency.js` (INR display / paise conversion).
+  - Added `AuthContext.jsx`, `ProtectedRoute`, and `GuestOnlyRoute`.
+  - Connected `LoginPage.jsx` and `RegisterPage.jsx` (preview banners removed).
+  - Updated `AppLayout.jsx` (live store name/code/demo tag, user info, real Sign out) and `DashboardPage.jsx` (live store card; analytics/expiry/stockout sections remain honest empty states).
+  - Built `ProductsPage.jsx` + `ProductFormModal.jsx` and `SuppliersPage.jsx` + `SupplierFormModal.jsx`.
 
 ## 3. Not Implemented Yet (Pending Later Phases)
 
-- Product/supplier management CRUD APIs and UI
-- Real backend authentication (login/register endpoints, session/JWT middleware)
-- Barcode scanning & checkout UI
-- Inventory dashboard integration & billing workflows
-- Expiry calculations, demand forecasting, Missed Demand Detector
+- Batch inventory management UI & purchase receiving transactions
+- Billing (POS) & atomic FEFO batch deduction
+- Expiry calculations, demand forecasting, Missed Demand Detector, alerts generation
+- Barcode scanning & Recharts analytics
 - Gemini AI assistant
 - Live production Render + Turso deployment
 
-## 4. Latest Verified Test Results (Phase 2)
+## 4. Latest Verified Test Results (Phase 3)
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| `npm.cmd --prefix server run test` | **PASS** | `12/12` passed (`0` failed, `1202.7ms` suite duration) |
-| `npm.cmd --prefix server run db:migrate` | **PASS** | Applied `001_initial_schema` on local libSQL DB |
-| `npm.cmd --prefix server run db:seed` (1st run) | **PASS** | `1` store, `1` user, `15` suppliers, `150` products, `300` batches, `15` purchases, `300` purchase_items, `432` sales, `2341` sale_items, `2641` stock_movements, `8` stockout_events, `5` alerts, `1` alert_action |
-| `npm.cmd --prefix server run db:seed` (2nd run) | **PASS** | `Skipped (already seeded): true`, identical counts (idempotent) |
-| Live `GET /api/health` (Node `fetch` on `127.0.0.1`) | **PASS** | HTTP `200`, `databaseConfigured: true`, `databaseStatus: "connected"`, `databaseMode: "local"` |
-| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `1655 modules`, `dist/assets/index-BtsU66ON.js` (`316.05 kB`), `8.23s` |
+| `npm.cmd --prefix server run db:migrate` (1st run) | **PASS** | `Applied: 1 | Skipped: 1` (`002_auth_sessions_and_supplier_status`) |
+| `npm.cmd --prefix server run db:migrate` (2nd run) | **PASS** | `Applied: 0 | Skipped: 2` (idempotent) |
+| `npm.cmd --prefix server run test` | **PASS** | **`29/29`** passed across 4 suites (`database: 12`, `auth: 8`, `products: 5`, `suppliers: 4`), `0` failed, `5704ms` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `1661 modules`, `dist/assets/index-CPW4Efiy.css` (`30.78 kB`), `dist/assets/index-Cx7E2XcJ.js` (`354.29 kB`), `9.07s` |
+| Live `GET /api/health` | **PASS** | HTTP `200`, `databaseConfigured: true`, `databaseStatus: "connected"`, `databaseMode: "local"` |
+| Live unauthenticated `GET /api/auth/me` | **PASS** | HTTP `401`, `{"error":{"code":"UNAUTHORIZED","message":"Authentication required."}}` |
 
-## 5. Known / Unresolved Issues
+## 5. Known / Unresolved Issues & Limitations
 
 | Issue | Impact | Recommended Action |
 | --- | --- | --- |
-| Windows PowerShell may briefly retain temp SQLite file handle on `rmSync` | Low (caught safely in test cleanup) | Keep `try/catch` cleanup in `database.test.js` |
-| Windows PowerShell blocks `npm.ps1` (`PSSecurityException`) | Low | Use `npm.cmd` on Windows PowerShell |
-| `recharts@2.15.4` deprecation warning | Low (no charts built yet) | Upgrade to Recharts v3 before Phase 5 analytics |
-| `node-domexception@1.0.0` transitive deprecation notice | None / cosmetic | Monitor upstream dependency |
-| Demo admin password uses non-secret local fallback when `DEMO_ADMIN_PASSWORD` is unset | Acceptable for local demo | Always set `DEMO_ADMIN_PASSWORD` for shared/staging demo DBs; never seed production customer stores |
+| In-memory rate limiter is single-instance only | Low for v1 Render web service | Swap to Redis/shared store before multi-instance scaling |
+| Cross-site `.onrender.com` cookies require `COOKIE_SAME_SITE=none` | Deployment config detail | Documented in `docs/DEPLOYMENT_GUIDE.md`; use custom domain or `SameSite=None; Secure` |
+| Interactive browser click-through not executed in this CLI session | Low | Manually verify Login, Register, Products, Suppliers, and logout in browser (`npm.cmd run dev:server` + `npm.cmd run dev:client`) |
+| `client/src/pages/HomePage.jsx` is unused Phase 0 file | Cosmetic | Safe to delete in a future cleanup |
+| Windows PowerShell blocks `npm.ps1` / temp SQLite `rmSync` EPERM | Low | Use `npm.cmd`; `try/catch` cleanup already handles temp test files |
+| `recharts@2.15.4` deprecation warning | Low | Upgrade to Recharts v3 before analytics charts |
 
-## 6. Exact Next Task for Phase 3
+## 6. Next Phase
 
-Build real backend authentication (`POST /api/auth/login`, `POST /api/auth/register`, session/JWT middleware) and repository/service/controller/route CRUD + UI wiring for **`products`** and **`suppliers`**, backed by the Phase 2 libSQL schema.
+**Phase 4 — Batch Inventory, Purchases & Stock Audit Ledger:**
+Build purchase receiving workflows creating `batches` with expiry dates and matching `stock_movements` audit rows inside atomic transactions, plus inventory views showing batch-level breakdowns per product.
