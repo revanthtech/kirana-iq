@@ -128,4 +128,5 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Update all docs & project memory files
 - [x] Fix Smart Reorder UI visibility defect — add `SmartReorderTab.jsx` at `/purchases?tab=reorder`, prefill `PurchaseFormModal`, link from `AlertsPage` & `DashboardPage`, add Amul Taaza Milk 500ml regression test (`71/71 PASS`)
 - [x] Fix Expiry Clearance Discount workflow — add `ApplyDiscountModal.jsx` and atomic `applyDiscount` support distinguishing live price updates, offline-only records, and alert resolution (`74/74 PASS`)
-- [ ] Provision Turso + Render secrets and run manual browser/camera/printer QA
+- [x] Phase 9 Deployment Preparation — audit & harden `render.yaml`, CORS/origin normalization, graceful shutdown, CLI cleanup, `deploy:check` preflight, and staging runbook in `docs/DEPLOYMENT_GUIDE.md`
+- [ ] Provision Turso + Render staging secrets, run remote `db:migrate` + `deploy:check`, and complete live staging browser/camera/printer QA

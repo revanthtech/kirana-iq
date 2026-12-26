@@ -32,7 +32,13 @@ export function createApp({ authRouteOptions, aiRouteOptions, originGuardOptions
       origin(origin, callback) {
         // Allow same-origin / non-browser requests with no Origin header
         if (!origin) return callback(null, true);
-        if (env.allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+        let normalized = null;
+        try {
+          normalized = new URL(origin).origin;
+        } catch {
+          return callback(null, false);
+        }
+        if (env.allowedOrigins.includes(normalized)) {
           return callback(null, true);
         }
         return callback(null, false);

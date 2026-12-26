@@ -4,6 +4,20 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 9: Deployment Preparation (`0.9.3`)
+
+**Goal:** Audit Render, Turso, migrations, env vars, and security; fix concrete deployment blockers; add staging preflight tooling & runbook; verify tests and build.
+
+**Blockers found & fixed:**
+- **Origin normalization & prod warnings (`env.js`, `app.js`):** Unified `new URL(...).origin` normalization across CORS and CSRF Origin guard (ignoring `*` with warning), added `getProductionConfigWarnings()` (checks missing `TURSO_DATABASE_URL`, local `file:` URL in prod, missing `TURSO_AUTH_TOKEN`, localhost `CLIENT_ORIGIN`, missing `GEMINI_API_KEY`).
+- **Graceful shutdown & binding (`server.js`, `db.js`):** Explicit `0.0.0.0` binding, startup config warning logs (zero secrets), `SIGTERM`/`SIGINT` graceful shutdown calling `server.close()` + `closeDbClient()`.
+- **CLI hang prevention (`migrate.js`, `seed.js`):** Closed libSQL client in `finally` blocks so remote Turso WebSocket connections exit cleanly in CI/Render Shell.
+- **Render Blueprint (`render.yaml`):** API `npm install --omit=dev`, Static Site `npm install --include=dev && npm run build` (ensures Vite/Tailwind install even if `NODE_ENV=production`), `Cache-Control` headers (`no-cache` for `/index.html`, `immutable` for `/assets/*`), added `SESSION_TTL_HOURS`/`REMEMBER_SESSION_TTL_DAYS`.
+- **Preflight check (`server/src/db/preflight.js`):** Added non-destructive `npm run deploy:check` script (root & `server/`) verifying DB health and `schema_migrations` (`3/3`) without printing URLs or secrets.
+- **Staging runbook (`docs/DEPLOYMENT_GUIDE.md`):** Documented exact Turso staging setup, two-step Render URL wiring, smoke checklist, env var table, and rollback notes.
+
+---
+
 ## 2026-12-26 — Local V1 QA Fix: Expiry Clearance Discount Workflow (`0.9.2`)
 
 **Root cause confirmed:**

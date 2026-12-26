@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
+    "deploy:check": "node src/db/preflight.js",
     "test": "node --test test/database.test.js test/auth.test.js test/suppliers.test.js test/products.test.js test/purchases.test.js test/inventory.test.js test/sales.test.js test/intelligence.test.js test/analytics.test.js test/ai.test.js"
   },
   "dependencies": {

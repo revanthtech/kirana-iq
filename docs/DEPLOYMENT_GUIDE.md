@@ -1,65 +1,110 @@
-# KiranaIQ — Deployment Guide
+# KiranaIQ — Deployment & Staging Guide
 
-> Production deployment guide for **KiranaIQ** using **Turso (libSQL)**, **Render** (`render.yaml` Blueprint included), and **GitHub**. Updated for Phase 8 deployment readiness.
+> Production & staging deployment runbook for **KiranaIQ** using **Turso (libSQL)**, **Render** (`render.yaml` Blueprint), and **GitHub**. Updated in **Phase 9 (Deployment Preparation)**.
 
-## 1. Database Setup (Turso / libSQL)
+---
 
-### Local Development (No Turso Account Needed)
-When `NODE_ENV` is not `production` and `TURSO_DATABASE_URL` is unset, `server/src/config/env.js` automatically defaults to:
+## 1. Prerequisites
 
-```text
-file:<repo>/server/data/kiranaiq-dev.db
+- GitHub repository pushed cleanly (`origin main`).
+- [Turso](https://turso.tech/) account & CLI (`turso` installed locally or dashboard access).
+- [Render](https://render.com/) account connected to GitHub.
+- Optional: Google AI Studio API key (`GEMINI_API_KEY`) — if omitted, `/api/ai/ask` safely serves deterministic summaries from verified store metrics.
+
+---
+
+## 2. Step-by-Step Staging Deployment (Turso + Render)
+
+### Step 1 — Create Staging Turso Database
+```bash
+turso auth login
+turso db create kiranaiq-staging
+turso db show kiranaiq-staging --url
+turso db tokens create kiranaiq-staging
 ```
+Save both values securely (never commit them):
+- `TURSO_DATABASE_URL` (e.g., `libsql://kiranaiq-staging-<org>.turso.io`)
+- `TURSO_AUTH_TOKEN`
 
-This directory is excluded by `.gitignore`.
+### Step 2 — Run Versioned Migrations Against Staging Turso
+Run once from your machine against the staging Turso database (do **not** rely on automatic migration during container boot):
+```powershell
+# Windows PowerShell
+$env:NODE_ENV="production"
+$env:TURSO_DATABASE_URL="libsql://kiranaiq-staging-<org>.turso.io"
+$env:TURSO_AUTH_TOKEN="<your-staging-token>"
+npm.cmd --prefix server run db:migrate
+npm.cmd --prefix server run deploy:check
+```
+Expected: `Applied: 3 | Skipped: 0` on first run (`001_initial_schema`, `002_auth_sessions_and_supplier_status`, `003_inventory_purchase_indexes`), then `Migrations applied: 3/3` and `DB Health: connected`.
 
-### Production (Turso Cloud)
-1. Create a Turso database in your preferred region.
-2. Generate a database auth token.
-3. Configure these environment variables on your backend host (never commit them):
-   - `NODE_ENV=production`
-   - `TURSO_DATABASE_URL=libsql://<your-db-name>.turso.io`
-   - `TURSO_AUTH_TOKEN=<your-turso-token>`
-   - `CLIENT_ORIGIN=https://<your-frontend-domain>` (comma-separated list supported for exact origin allowlisting)
-   - `COOKIE_SAME_SITE=none` *(required if frontend and backend live on separate `.onrender.com` subdomains, which are cross-site; automatically enforces `Secure` and `__Host-` cookie prefix. Use `lax` when sharing a custom apex domain.)*
-   - `SESSION_TTL_HOURS=24` *(optional)*
-   - `REMEMBER_SESSION_TTL_DAYS=14` *(optional)*
-   - `GEMINI_API_KEY=<optional-gemini-api-key>` *(optional — when unset, `/api/ai/ask` falls back to accurate deterministic summaries)*
-   - `GEMINI_MODEL=gemini-2.5-flash` *(optional)*
-   - `GEMINI_TIMEOUT_MS=15000` *(optional)*
-   - `PORT=5000` (or let Render assign `PORT`)
-   - Note: Production runs `app.set('trust proxy', 1)` so rate limiting reads client IP accurately behind Render's proxy. In-memory rate limiting is single-instance only.
-4. Run migrations against the production database:
-   ```bash
-   npm --prefix server run db:migrate
-   ```
-5. Optionally run demo seeding **only** on a dedicated demo/staging database:
-   ```bash
-   DEMO_ADMIN_PASSWORD=<strong-password> npm --prefix server run db:seed
-   ```
-   > Never seed demo data into a live customer store database.
+> **Optional demo seed (staging/demo DB ONLY):** `DEMO_ADMIN_PASSWORD` is required to seed `STORE-001`. Note that seeding ~5,700 sequential rows over a remote Turso HTTP link can be slow; prefer creating a fresh store via `/register` for clean QA, or seed only on a dedicated demo DB. **Never** run `db:seed` against a live customer store database.
 
-## 2. Backend Service (Render Web Service)
+### Step 3 — Deploy Blueprint on Render (`render.yaml`)
+1. Render Dashboard → **New → Blueprint** → select `revanthtech/kirana-iq` (`main` branch).
+2. Render creates two services defined in [render.yaml](../render.yaml):
+   - **`kiranaiq-api`** (Node Web Service, `rootDir: server`, `buildCommand: npm install --omit=dev`, `startCommand: npm start`, `healthCheckPath: /api/health`)
+   - **`kiranaiq-web`** (Static Site, `rootDir: client`, `buildCommand: npm install --include=dev && npm run build`, `staticPublishPath: dist`, SPA rewrite `/* → /index.html`, cache headers for `/index.html` and `/assets/*`)
+3. Fill the `sync: false` secrets:
+   - On **`kiranaiq-api`**:
+     - `TURSO_DATABASE_URL` = your Turso URL
+     - `TURSO_AUTH_TOKEN` = your Turso token
+     - `CLIENT_ORIGIN` = exact frontend URL (e.g., `https://kiranaiq-web.onrender.com`, no trailing slash; comma-separated allowed)
+     - `GEMINI_API_KEY` = optional Gemini API key
+   - On **`kiranaiq-web`** (baked at build time!):
+     - `VITE_API_BASE_URL` = `https://<your-kiranaiq-api>.onrender.com/api`
+4. **Two-step URL wiring:** After `kiranaiq-api` deploys first, verify `VITE_API_BASE_URL` on `kiranaiq-web` matches the exact Render API URL, verify `CLIENT_ORIGIN` on `kiranaiq-api` matches the exact Render Static Site URL, and trigger a manual rebuild of `kiranaiq-web` so Vite bakes the final `VITE_API_BASE_URL`.
 
-- **Root directory:** `server`
-- **Build command:** `npm install`
-- **Start command:** `npm start`
-- **Health check path:** `/api/health`
-- Expected healthy response: HTTP `200` with `databaseStatus: "connected"`.
-- Unreachable database response: HTTP `503` with `status: "degraded"` and `databaseStatus: "disconnected"` (no credentials or URLs leaked).
+> **Render free-tier note:** Free Node services sleep after inactivity; cold starts take ~30–60s on first request.
 
-## 3. Frontend Site (Render Static Site)
+### Step 4 — Verify Staging Smoke Checklist
+- [ ] `GET https://<api>/api/health` → HTTP `200`, `databaseStatus: "connected"`, `databaseMode: "remote"`, header `X-Content-Type-Options: nosniff`, no `X-Powered-By`, no URLs/tokens leaked.
+- [ ] `GET https://<api>/api/auth/me` (unauthenticated) → HTTP `401`.
+- [ ] Open `https://<web>/register`, register a staging owner account, refresh the page → session persists (`__Host-kiranaiq_session`, `HttpOnly`, `Secure`, `SameSite=None`).
+- [ ] Check cookie-authenticated `POST` works (`Origin` matches `CLIENT_ORIGIN`) and mismatched origin returns `403 ORIGIN_NOT_ALLOWED`.
+- [ ] Create a supplier, product, receive a purchase batch, complete a POS sale (FEFO deduction), log a stockout, check **Smart Reorder** (`/purchases?tab=reorder`), **Expiry Intelligence**, **Apply / Record Discount**, **Sales Analytics**, and **AI Assistant** (`/ai-assistant`).
+- [ ] Test camera barcode scanner on HTTPS (`https://<web>/billing`) on laptop/mobile Chrome.
+- [ ] Check direct deep-link refresh (e.g. F5 on `/sales-analytics` and `/purchases?tab=reorder`) serves the app cleanly via SPA rewrite.
 
-- **Root directory:** `client`
-- **Build command:** `npm install && npm run build`
-- **Publish directory:** `dist`
-- **Environment variable:**
-  - `VITE_API_BASE_URL=https://<your-backend-service>.onrender.com/api`
-- Add a rewrite rule `/* → /index.html` for React Router SPA routes.
+---
 
-## 4. Security Checklist
+## 3. Environment Variables Reference
 
-- [ ] `.env` files are never committed to Git.
-- [ ] `TURSO_AUTH_TOKEN` and `GEMINI_API_KEY` are set only on the backend service.
-- [ ] `CLIENT_ORIGIN` matches the exact production frontend URL.
-- [ ] Verify `/api/health` does not expose database URLs, tokens, or stack traces.
+| Variable | Service | Required in Prod | Default / Notes |
+| --- | --- | --- | --- |
+| `NODE_ENV` | API | Yes | `production` |
+| `PORT` | API | Auto (Render) | `5000` locally |
+| `CLIENT_ORIGIN` | API | **Yes** | Exact allowed origin(s), comma-separated; `*` is ignored with warning |
+| `COOKIE_SAME_SITE` | API | Yes | `none` for separate `.onrender.com` subdomains; `lax` for same apex domain |
+| `COOKIE_SECURE` | API | Yes | `true` (automatically enforced when `NODE_ENV=production` or `SameSite=None`) |
+| `TRUST_PROXY` | API | Yes | `true` on Render for accurate IP rate limiting |
+| `SESSION_TTL_HOURS` | API | No | `24` |
+| `REMEMBER_SESSION_TTL_DAYS` | API | No | `14` |
+| `TURSO_DATABASE_URL` | API | **Yes** | `libsql://...` or `https://...` (never `file:` in prod) |
+| `TURSO_AUTH_TOKEN` | API | **Yes** (remote) | Keep secret, backend only |
+| `GEMINI_API_KEY` | API | No | Backend only; deterministic fallback when unset |
+| `GEMINI_MODEL` | API | No | `gemini-2.5-flash` |
+| `GEMINI_TIMEOUT_MS` | API | No | `15000` |
+| `VITE_API_BASE_URL` | Web | **Yes** | Public URL ending in `/api`, baked at Vite build time |
+
+---
+
+## 4. Security & Operational Safeguards
+
+- `server/src/server.js` binds to `0.0.0.0`, prints non-secret startup warnings via `getProductionConfigWarnings()`, and handles `SIGTERM`/`SIGINT` graceful shutdown (`server.close()` + `closeDbClient()`).
+- `server/src/db/migrate.js` and `seed.js` close libSQL clients in `finally` so CLI runs never hang on remote WebSockets.
+- Security response headers enforced on every API response (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self)`, `CORP`, production `HSTS`; `X-Powered-By` disabled).
+- Single-instance limitation: in-memory rate limiters (auth & AI) are per-process; replace with Redis if horizontally scaling beyond 1 instance.
+- Rollback: redeploy a previous commit in Render Dashboard; migrations `001`–`003` are additive and safe to leave in place.
+
+---
+
+## 5. Local Development (No Turso Account Required)
+
+When `NODE_ENV` is not `production` and `TURSO_DATABASE_URL` is blank, `server/src/config/env.js` defaults to `file:<repo>/server/data/kiranaiq-dev.db` (gitignored). Run:
+```powershell
+npm.cmd --prefix server run db:migrate
+npm.cmd --prefix server run deploy:check
+npm.cmd --prefix server run dev
+npm.cmd --prefix client run dev
+```

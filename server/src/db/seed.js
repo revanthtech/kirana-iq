@@ -264,8 +264,9 @@ export async function seedDemoData(client, { adminPassword = env.demoAdminPasswo
 }
 
 async function runCli() {
+  let client = null;
   try {
-    const client = await getDbClient();
+    client = await getDbClient();
     await runMigrations(client);
     const result = await seedDemoData(client);
     console.log(
@@ -275,6 +276,8 @@ async function runCli() {
   } catch (error) {
     console.error('[KiranaIQ DB Seed Error]', error.message);
     process.exitCode = 1;
+  } finally {
+    client?.close?.();
   }
 }
 

@@ -56,6 +56,19 @@ export async function getDbClient() {
 }
 
 /**
+ * Gracefully closes the shared database client during server shutdown.
+ */
+export async function closeDbClient() {
+  if (!dbClient) return;
+  try {
+    dbClient.close?.();
+  } finally {
+    dbClient = null;
+    dbInitialized = false;
+  }
+}
+
+/**
  * Performs a lightweight connectivity check without exposing credentials, tokens, or URLs.
  */
 export async function checkDatabaseHealth(clientOverride = null) {

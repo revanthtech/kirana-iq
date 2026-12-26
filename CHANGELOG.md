@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ### Planned
 - Live Render + Turso production deployment and manual browser/webcam/printer QA.
 
+## [0.9.3] - 2026-12-26
+
+### Added / Hardened (Phase 9 — Deployment Preparation)
+- Hardened `render.yaml` (`npm install --omit=dev` for API, `npm install --include=dev && npm run build` for Static Site, cache headers for `/index.html` and `/assets/*`, session TTL env vars).
+- Unified `new URL(...).origin` normalization across `env.js` and `app.js` CORS/CSRF guards; added `getProductionConfigWarnings()`.
+- Added `0.0.0.0` binding, `SIGTERM`/`SIGINT` graceful shutdown (`closeDbClient()`), and `finally` client cleanup in `migrate.js` / `seed.js`.
+- Added read-only `server/src/db/preflight.js` (`npm run deploy:check`) checking DB connectivity and `schema_migrations` without leaking secrets.
+- Rewrote `docs/DEPLOYMENT_GUIDE.md` with step-by-step staging deployment runbook and smoke checklist.
+
 ## [0.9.2] - 2026-12-26
 
 ### Fixed (Local V1 QA — Expiry Clearance Discount Workflow)

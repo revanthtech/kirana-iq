@@ -89,8 +89,9 @@ export async function runMigrations(client, { migrationsDir = DEFAULT_MIGRATIONS
 }
 
 async function runCli() {
+  let client = null;
   try {
-    const client = await getDbClient();
+    client = await getDbClient();
     const result = await runMigrations(client);
     console.log(
       `[KiranaIQ DB Migrate] Mode: ${env.databaseMode} | Applied: ${result.applied.length} | Skipped: ${result.skipped.length}`
@@ -101,6 +102,8 @@ async function runCli() {
   } catch (error) {
     console.error('[KiranaIQ DB Migrate Error]', error.message);
     process.exitCode = 1;
+  } finally {
+    client?.close?.();
   }
 }
 

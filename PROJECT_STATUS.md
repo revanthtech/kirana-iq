@@ -1,9 +1,9 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.9.2`
-**Current phase:** Phase 8.2 — Local V1 QA Fix: Expiry Clearance Discount Workflow (**Complete**)
-**Next phase:** Production Deployment & Manual Live Verification (Render + Turso + Gemini key)
+**Current version:** `0.9.3`
+**Current phase:** Phase 9 — Deployment Preparation (**Complete**)
+**Next phase:** Execute staging deploy on Render + Turso (manual cloud credentials required)
 
 ## 1. Executive Summary
 
@@ -26,6 +26,11 @@ All planned Phases 0–8 are complete. KiranaIQ now includes a strictly **read-o
 - **Frontend Performance:** Route-level `React.lazy()` + `<Suspense>` across all pages plus lazy-loaded `SalesTrendChart` on `DashboardPage`. Initial JS dropped **`1,037.65 kB` → `297.84 kB`** (`282.48 kB` → `94.03 kB` gzip) with **zero chunk-size warnings**.
 - **Security Hardening:** Disabled `X-Powered-By`; added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `Cross-Origin-Resource-Policy: same-site`, and production `Strict-Transport-Security`. Confirmed `0` prod vulnerabilities in `server/` and `client/`.
 - **Deployment Readiness:** Added `render.yaml` Blueprint (`kiranaiq-api` + `kiranaiq-web`), updated `.env.example` and `docs/DEPLOYMENT_GUIDE.md` with Turso, Render, cookie/CORS, and Gemini env configuration.
+
+### Phase 9 — Deployment Preparation (`0.9.3`)
+- Audited Render (`render.yaml`), Turso (`@libsql/client`), CORS/CSRF origin normalization, migrations (`001`–`003`), env vars, and server lifecycle.
+- Fixed real blockers: unified URL-based origin normalization across `env.js` & `app.js`, added `getProductionConfigWarnings()`, bound server to `0.0.0.0` with graceful `SIGTERM`/`SIGINT` shutdown (`closeDbClient()`), closed libSQL clients in `migrate.js`/`seed.js` `finally` blocks, added read-only `deploy:check` preflight script (`server/src/db/preflight.js`), and hardened `render.yaml` (`--omit=dev` for API, `--include=dev` for static build, cache headers for `index.html` vs `/assets/*`, session TTL env vars).
+- Rewrote `docs/DEPLOYMENT_GUIDE.md` into a step-by-step staging runbook.
 
 ### Post-Phase-8 Local QA Fix — Smart Reorder UI Visibility (`0.9.1`)
 - **Root cause:** `GET /api/intelligence/overview` already computed and returned `topReorderSuggestions` and `skippedReorderReviews` accurately (verified live on Amul Taaza Milk 500ml: `45` sellable − `35` expiring unsold = `10` usable, `2` confirmed missed, `62` recommended order qty, `₹1,550.00` est. cost), but no frontend page rendered them.

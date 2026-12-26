@@ -36,6 +36,17 @@ function normalizeSameSite(rawValue) {
   return 'Lax';
 }
 
+function normalizeOrigin(rawOrigin) {
+  const trimmed = String(rawOrigin || '').trim();
+  if (!trimmed) return null;
+  if (trimmed === '*') return '*';
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed.replace(/\/$/, '');
+  }
+}
+
 function parsePositiveInt(rawValue, fallback, { min = 1, max = 720 } = {}) {
   const parsed = Number.parseInt(rawValue, 10);
   if (!Number.isFinite(parsed) || parsed < min || parsed > max) return fallback;
@@ -45,8 +56,8 @@ function parsePositiveInt(rawValue, fallback, { min = 1, max = 720 } = {}) {
 const rawClientOrigin = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').trim();
 const allowedOrigins = rawClientOrigin
   .split(',')
-  .map((o) => o.trim().replace(/\/$/, ''))
-  .filter(Boolean);
+  .map((o) => normalizeOrigin(o))
+  .filter((o) => Boolean(o) && o !== '*');
 
 const cookieSameSite = normalizeSameSite(process.env.COOKIE_SAME_SITE);
 // Browsers reject SameSite=None without Secure; enforce Secure whenever SameSite=None or in production.
@@ -55,12 +66,45 @@ const cookieSecure =
 
 const sessionCookieName = cookieSecure ? '__Host-kiranaiq_session' : 'kiranaiq_session';
 
+/**
+ * Returns non-secret configuration warnings for production/staging deployments.
+ */
+export function getProductionConfigWarnings(cfg = env) {
+  if (!cfg.isProduction) return [];
+  const warnings = [];
+
+  if (!cfg.tursoDatabaseUrl) {
+    warnings.push('TURSO_DATABASE_URL is missing in production; /api/health will report unconfigured.');
+  } else if (cfg.databaseMode === 'local') {
+    warnings.push('TURSO_DATABASE_URL points to a local file in production; Render disks are ephemeral unless mounted.');
+  } else if (cfg.databaseMode === 'remote' && !cfg.tursoAuthToken) {
+    warnings.push('TURSO_AUTH_TOKEN is missing for remote Turso URL.');
+  }
+
+  if (cfg.allowedOrigins.length === 0) {
+    warnings.push('CLIENT_ORIGIN has no valid explicit origins; CORS and CSRF checks will reject browser requests.');
+  } else if (cfg.allowedOrigins.some((o) => /localhost|127\.0\.0\.1/i.test(o))) {
+    warnings.push('CLIENT_ORIGIN still contains a localhost origin in production.');
+  }
+
+  if (cfg.rawClientOriginHasWildcard) {
+    warnings.push('Wildcard "*" was ignored in CLIENT_ORIGIN because credentials require exact origins.');
+  }
+
+  if (!cfg.geminiApiKey) {
+    warnings.push('GEMINI_API_KEY is unset; /api/ai/ask will run in deterministic_fallback mode.');
+  }
+
+  return warnings;
+}
+
 export const env = {
   nodeEnv,
   isProduction,
   port: Number(process.env.PORT) || 5000,
   clientOrigin: allowedOrigins[0] || 'http://localhost:5173',
   allowedOrigins,
+  rawClientOriginHasWildcard: rawClientOrigin.split(',').some((o) => o.trim() === '*'),
   trustProxy: isProduction || process.env.TRUST_PROXY === 'true',
   cookieName: sessionCookieName,
   cookieSameSite,
