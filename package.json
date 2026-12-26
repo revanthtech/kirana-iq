@@ -1,0 +1,17 @@
+{
+  "name": "kirana-iq",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KiranaIQ - AI-Powered Supermarket Inventory Intelligence Platform (Phase 0 Foundation)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "start:server": "npm --prefix server run start",
+    "build:client": "npm --prefix client run build",
+    "preview:client": "npm --prefix client run preview",
+    "install:all": "npm --prefix server install && npm --prefix client install"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

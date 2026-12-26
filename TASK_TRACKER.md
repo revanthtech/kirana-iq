@@ -1,0 +1,75 @@
+# KiranaIQ — Task Tracker
+
+Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
+
+---
+
+## Phase 0 — Project Foundation (`Complete`)
+
+- [x] Inspect empty repository and verify Node.js environment (`v24.15.0`)
+- [x] Create root files (`README.md`, `.gitignore`, `.env.example`, `package.json`)
+- [x] Create `docs/PROJECT_PLAN.md`
+- [x] Create `docs/SYSTEM_ARCHITECTURE.md`
+- [x] Create `docs/DATABASE_DESIGN.md` (13 entities, ER diagram, constraints, planned indexes)
+- [x] Create `docs/FEATURE_ROADMAP.md`
+- [x] Create `docs/TESTING_STRATEGY.md`
+- [x] Create `docs/DEMO_DATA_PLAN.md`
+- [x] Scaffold modular Express backend (`server/`) with `GET /api/health` and JSON `404`/error middleware
+- [x] Scaffold React + Vite + Tailwind CSS v4 frontend shell (`client/`) with live health check card
+- [x] Install backend (`89` pkgs) and frontend (`124` pkgs) dependencies
+- [x] Verify `GET /api/health` (`200 OK`), `GET /api/unknown` (`404`), and `vite build` (`dist/` in `6.59s`)
+- [x] Add permanent project memory system (`PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`)
+
+---
+
+## Phase 1 — Core Data & Auth Foundation (`Pending`)
+
+- [ ] Configure local libSQL dev database (`file:./local.db`) and/or Turso credentials in `server/.env`
+- [ ] Create SQL schema migrations for all 13 tables & planned indexes (`PRAGMA foreign_keys = ON`)
+- [ ] Build migration runner script inside `server/src/db/`
+- [ ] Create idempotent single-store bootstrap seed (`STORE-001` + owner account)
+- [ ] Implement authentication basics (hashed passwords, login/logout/session or JWT middleware)
+- [ ] Implement `products` repository, service, validator, controller, routes, and basic UI CRUD
+- [ ] Implement `suppliers` repository, service, validator, controller, routes, and basic UI CRUD
+- [ ] Add automated unit/integration tests for schema constraints and CRUD endpoints
+
+## Phase 2 — Batch Inventory & Purchases (`Pending`)
+
+- [ ] Implement `purchases` & `purchase_items` receiving workflow
+- [ ] Automatically create `batches` with expiry date and initial quantity on receipt
+- [ ] Write matching `stock_movements` records for opening stock, receipts, write-offs, adjustments
+- [ ] Build inventory UI with product totals and expandable batch-level expiry breakdown
+
+## Phase 3 — Billing (POS) & FEFO Deduction (`Pending`)
+
+- [ ] Implement transactional FEFO batch selection & deduction service
+- [ ] Link every `sale_items` row to the exact `batch_id` deducted (splitting across batches when needed)
+- [ ] Enforce atomic rollback / zero negative inventory
+- [ ] Build responsive laptop/tablet POS billing screen, bill history, and receipt view
+
+## Phase 4 — Stockouts & Intelligence Engine (`Pending`)
+
+- [ ] Implement `stockout_events` logging strictly separate from `sales`
+- [ ] Build backend services for sales velocity, days-of-stock remaining, expiry risk, reorder suggestions
+- [ ] Generate persistent `alerts` with `metrics_snapshot_json`, `recommended_action`, and `explanation`
+- [ ] Implement `alert_actions` tracking and UI workflow
+
+## Phase 5 — Dashboards, Trends & Barcode Scanning (`Pending`)
+
+- [ ] Evaluate upgrading `recharts` from `2.15.x` to `v3`
+- [ ] Build executive dashboard with semantic status badges
+- [ ] Add Recharts trend, category, expiry exposure, and stockout visualizations
+- [ ] Add browser camera-based barcode scanning for lookup, receiving, and billing
+
+## Phase 6 — Gemini AI Assistant (`Pending`)
+
+- [ ] Integrate Gemini API strictly in backend services
+- [ ] Ground explanations in `metrics_snapshot_json` (no hallucinated stock numbers)
+- [ ] Ensure graceful fallback to deterministic explanation text on AI failure
+
+## Phase 7 — Testing, Hardening & Deployment (`Pending`)
+
+- [ ] Expand automated unit, integration, and smoke test coverage
+- [ ] Add realistic 30-day Indian kirana demo dataset per `docs/DEMO_DATA_PLAN.md`
+- [ ] Complete security review, error boundaries, and empty/loading states
+- [ ] Deploy backend & frontend to Render backed by managed Turso database

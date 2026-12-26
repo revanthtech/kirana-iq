@@ -1,0 +1,150 @@
+# KiranaIQ — Project Context
+
+> Permanent architecture and engineering context for developers and AI coding agents. Read this file together with `PROJECT_STATUS.md` and `AGENTS.md` before making changes.
+
+## 1. Product Vision
+
+**KiranaIQ** is an AI-powered supermarket inventory intelligence platform for small supermarkets and kirana stores in India. Built as a final-year engineering portfolio project with a path to a lightweight commercial SaaS.
+
+Its core differentiator is connecting five operational signals into explainable shopkeeper actions (**what to do** and **why**):
+1. **Expiry risk** — batch-level shelf life and FEFO visibility.
+2. **Sales velocity** — how fast each SKU sells over time.
+3. **Stock availability** — current sellable quantity across active batches.
+4. **Missed demand** — unfulfilled customer requests tracked separately from sales.
+5. **Purchasing recommendations** — data-backed reorder suggestions factoring lead time and demand.
+
+## 2. Architecture Principles
+
+1. **Single-store v1, multi-store ready:** Operate as a single default store initially; keep `store_id` foreign keys on store-scoped tables for future SaaS expansion without implementing multi-tenancy now.
+2. **Decoupled frontend and backend:** Independent `client/` (React + Vite) and `server/` (Express REST API) packages inside one monorepo (no npm workspaces hoisting, so Render can deploy each independently).
+3. **Layered backend:** Strict downward flow — `routes → middleware → controllers → services → repositories → @libsql/client`.
+4. **Server-side business logic:** All FEFO deductions, expiry risk math, velocity calculations, reorder recommendations, and AI prompt grounding live in `server/src/services/`, never in React.
+5. **Async database access:** Parameterized SQL via `@libsql/client` strictly inside `server/src/repositories/`.
+6. **Lazy DB client:** `server/src/config/db.js` initializes `@libsql/client` only when `TURSO_DATABASE_URL` is set, allowing `/api/health` to run without live credentials during early foundation work.
+7. **Secrets safety:** Never commit `.env`, tokens, or API keys. Only `VITE_`-prefixed public values are exposed to the browser.
+8. **Design direction:** Clean, high-contrast retail SaaS UI responsive for laptop and tablet; semantic stock indicators; minimal clutter and animation.
+
+## 3. Technology Stack
+
+| Layer | Technology | Installed Version (package.json) |
+| --- | --- | --- |
+| **Runtime** | Node.js | `v24.15.0` local (`>=20.0.0` engine) |
+| **Frontend framework** | React / React DOM | `^19.1.0` |
+| **Build tool** | Vite | `^6.3.5` (resolved `6.4.6`) |
+| **Styling** | Tailwind CSS + `@tailwindcss/vite` | `^4.1.7` |
+| **Routing** | React Router (`react-router-dom`) | `^7.6.0` |
+| **Icons** | Lucide React | `^0.511.0` |
+| **Charts (planned use)** | Recharts | `^2.15.3` (resolved `2.15.4` — see known issues) |
+| **Backend framework** | Express (ES Modules) | `^5.1.0` |
+| **CORS / Env** | `cors` / `dotenv` | `^2.8.5` / `^16.5.0` |
+| **Database client** | Turso / libSQL (`@libsql/client`) | `^0.15.15` |
+| **AI (planned, Phase 6)** | Gemini API | Not installed yet |
+| **Barcode (planned, Phase 5)** | Browser camera-based scanning | Not implemented yet |
+| **Deployment (planned)** | GitHub + Render + Turso | Not deployed yet |
+
+## 4. Actual Folder Structure
+
+```text
+kiranaiq/
+├── client/
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js               # React + Tailwind v4 plugins; /api proxy → localhost:5000
+│   └── src/
+│       ├── main.jsx
+│       ├── App.jsx                  # BrowserRouter wrapper
+│       ├── index.css                # Tailwind v4 import
+│       ├── routes/AppRoutes.jsx
+│       ├── components/layout/AppLayout.jsx
+│       ├── pages/HomePage.jsx       # Live /api/health card + planned pillar list
+│       └── services/apiClient.js    # fetchApiHealth()
+├── server/
+│   ├── package.json                 # type: module; dev uses node --watch
+│   └── src/
+│       ├── server.js                # Boots HTTP listener on env.port (default 5000)
+│       ├── app.js                   # Express app factory (CORS, JSON, routes, error layer)
+│       ├── config/env.js            # dotenv + centralized env object
+│       ├── config/db.js             # Lazy getDbClient() for @libsql/client
+│       ├── routes/index.js          # Mounts /health under /api
+│       ├── routes/healthRoutes.js
+│       ├── controllers/healthController.js
+│       ├── middleware/errorHandler.js # JSON 404 + centralized error handler
+│       ├── services/README.md       # Placeholder for business logic (Phase 1+)
+│       ├── repositories/README.md   # Placeholder for SQL access (Phase 1+)
+│       ├── validators/README.md     # Placeholder for boundary validation (Phase 1+)
+│       └── db/README.md             # Placeholder for migrations & seeds (Phase 1+)
+├── docs/
+│   ├── PROJECT_PLAN.md
+│   ├── SYSTEM_ARCHITECTURE.md
+│   ├── DATABASE_DESIGN.md
+│   ├── FEATURE_ROADMAP.md
+│   ├── TESTING_STRATEGY.md
+│   └── DEMO_DATA_PLAN.md
+├── .env.example
+├── .gitignore
+├── package.json                     # Root convenience scripts
+├── README.md
+├── PROJECT_CONTEXT.md
+├── PROJECT_STATUS.md
+├── DEVELOPMENT_LOG.md
+├── TASK_TRACKER.md
+├── AGENTS.md
+└── CHANGELOG.md
+```
+
+## 5. Database Design Summary (13 Planned Tables)
+
+Full schema, ER diagram, column constraints, and planned indexes live in `docs/DATABASE_DESIGN.md`. No tables or migrations exist in code yet (scheduled for Phase 1).
+
+| Table | Purpose | Key Design Rule |
+| --- | --- | --- |
+| `stores` | Store metadata (`STORE-001` default) | Multi-store ready root entity |
+| `users` | Owners/managers/cashiers | Password hashes only; FK → `stores` |
+| `suppliers` | Distributors/vendors | Tracks `lead_time_days` for reorder math |
+| `products` | Catalog master data | **No** mutable stock or single expiry column |
+| `batches` | Physical stock lots | 1 product → N batches; own `expiry_date` & `remaining_qty >= 0` |
+| `purchases` | Purchase order/receipt headers | FK → `suppliers` |
+| `purchase_items` | Purchase line items | Receiving creates/links `batches` |
+| `sales` | Customer bill headers | 1 sale → N `sale_items` |
+| `sale_items` | Sold line items | Required `batch_id` FK for exact FEFO deduction traceability |
+| `stock_movements` | Immutable stock audit ledger | Every `batches.remaining_qty` change logs delta + `balance_after` |
+| `stockout_events` | Missed demand observations | Strictly separate from `sales` / `sale_items` |
+| `alerts` | Explainable recommendations | Persists `recommended_action`, `explanation`, `metrics_snapshot_json` |
+| `alert_actions` | Shopkeeper responses to alerts | Tracks acknowledgement, discounts, POs, write-offs |
+
+**Conventions:** TEXT UUID PKs, ISO-8601 UTC timestamps, `YYYY-MM-DD` expiry dates, monetary amounts as integer **paise**, `PRAGMA foreign_keys = ON`.
+
+## 6. Environment Variables
+
+Defined in `.env.example`:
+- **Server:** `NODE_ENV`, `PORT` (`5000`), `CLIENT_ORIGIN` (`http://localhost:5173`)
+- **Database:** `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`
+- **AI (Phase 6):** `GEMINI_API_KEY`
+- **Client:** `VITE_API_BASE_URL` (`http://localhost:5000/api`)
+
+## 7. Useful Commands
+
+Run from repository root (`c:\Users\revan\OneDrive\Desktop\kiranaiq`):
+
+| Task | Command |
+| --- | --- |
+| Install both apps | `npm run install:all` |
+| Start backend dev (`node --watch`) | `npm run dev:server` |
+| Start backend prod | `npm run start:server` |
+| Start frontend dev (Vite :5173) | `npm run dev:client` |
+| Build frontend prod (`client/dist/`) | `npm run build:client` |
+| Preview frontend prod build | `npm run preview:client` |
+
+> **Windows PowerShell:** If `npm` is blocked by execution policy (`PSSecurityException`), replace `npm` with `npm.cmd`.
+
+## 8. Planned Roadmap
+
+See `docs/FEATURE_ROADMAP.md` for full details:
+- **Phase 0:** Project foundation, docs, health API, React shell *(Complete)*
+- **Phase 1:** DB migrations, Turso/libSQL wiring, auth basics, store/user/product/supplier CRUD, seed script *(Next)*
+- **Phase 2:** Batch inventory, purchase receiving, `stock_movements` audit ledger
+- **Phase 3:** Billing (POS) & transactional FEFO batch deduction
+- **Phase 4:** Stockout logging, velocity/expiry/reorder intelligence engine, alerts & alert actions
+- **Phase 5:** Recharts dashboards, analytics, browser camera barcode scanning
+- **Phase 6:** Gemini AI grounded explanations & briefings
+- **Phase 7:** Comprehensive testing, security hardening, Render + Turso deployment

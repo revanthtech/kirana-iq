@@ -1,0 +1,100 @@
+# KiranaIQ — AI-Powered Supermarket Inventory Intelligence Platform
+
+> Smart inventory, expiry risk, sales velocity, missed-demand tracking, and explainable purchasing recommendations for small supermarkets and kirana stores in India.
+
+## Status
+
+**Current Phase:** Phase 0 — Project Foundation (monorepo scaffolding, documentation, basic frontend shell, and Express health endpoint).
+
+Business logic (billing, inventory calculations, expiry alerts, barcode scanning, and Gemini AI integration) is intentionally **not** implemented yet and will be delivered incrementally in subsequent phases.
+
+## Technology Stack
+
+- **Frontend:** React, JavaScript, Vite, Tailwind CSS, React Router, Lucide React, Recharts
+- **Backend:** Node.js, Express (ES Modules)
+- **Database:** Turso / libSQL (`@libsql/client`)
+- **AI (Planned):** Gemini API
+- **Barcode (Planned):** Browser camera-based barcode scanning
+- **Deployment (Planned):** GitHub + Render
+
+## Repository Structure
+
+```text
+kiranaiq/
+├── client/                  # React + Vite + Tailwind CSS frontend
+├── server/                  # Modular Node.js + Express backend
+├── docs/                    # Architecture, database, roadmap, and planning docs
+├── .env.example             # Environment variable template (no real secrets)
+├── .gitignore               # Git ignore rules
+├── package.json             # Root convenience scripts
+└── README.md
+```
+
+## Quick Start
+
+### 1. Environment Setup
+
+Copy `.env.example` into `server/.env` and `client/.env` (or configure environment variables directly):
+
+- `server/.env`: `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GEMINI_API_KEY`
+- `client/.env`: `VITE_API_BASE_URL`
+
+> Never commit `.env` files or API keys.
+
+### 2. Install Dependencies
+
+From the repository root:
+
+```bash
+npm run install:all
+```
+
+> **Windows PowerShell note:** If `npm` is blocked by PowerShell execution policy (`npm.ps1 cannot be loaded`), use `npm.cmd` instead (e.g., `npm.cmd run install:all`).
+
+### 3. Run in Development
+
+Start the backend server (default `http://localhost:5000`):
+
+```bash
+npm run dev:server
+```
+
+Start the frontend dev server (default `http://localhost:5173`):
+
+```bash
+npm run dev:client
+```
+
+### 4. Health Check
+
+```bash
+curl http://localhost:5000/api/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "service": "kirana-iq-api",
+  "environment": "development",
+  "timestamp": "...",
+  "uptimeSeconds": 12
+}
+```
+
+### 5. Production Build (Frontend)
+
+```bash
+npm run build:client
+npm run preview:client
+```
+
+## Documentation
+
+- [Project Plan](docs/PROJECT_PLAN.md)
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [Database Design](docs/DATABASE_DESIGN.md)
+- [Feature Roadmap](docs/FEATURE_ROADMAP.md)
+- [Testing Strategy](docs/TESTING_STRATEGY.md)
+- [Demo Data Plan](docs/DEMO_DATA_PLAN.md)
