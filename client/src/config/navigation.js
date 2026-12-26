@@ -136,7 +136,7 @@ export const NAV_ITEMS = [
     to: '/ai-assistant',
     icon: Sparkles,
     section: 'Intelligence',
-    implemented: false,
+    implemented: true,
     plannedPhase: 'Phase 8',
     description: 'Ask plain-language questions and receive explanations grounded in verified store metrics.',
     plannedFeatures: [

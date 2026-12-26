@@ -1,57 +1,55 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.8.0`
-**Current phase:** Phase 7 — Business Analytics, Trends & Camera Barcode Scanning (**Complete**)
-**Next phase:** Phase 8 — Gemini AI Assistant, Hardening & Deployment (**Not started**)
+**Current version:** `0.9.0`
+**Current phase:** Phase 8 — AI Business Assistant, Performance Optimisation, Security Hardening & Deployment Readiness (**Complete**)
+**Next phase:** Production Deployment & Manual Live Verification (Render + Turso + Gemini key)
 
 ## 1. Executive Summary
 
-KiranaIQ now provides a complete database-backed **Business Analytics & Trends** platform (Recharts v3) with batch-level COGS, Hamilton proportional bill-discount allocation, honest gross-profit accounting, inventory/supplier/stockout analytics, product drill-downs, a live **Dashboard**, and **browser camera barcode scanning** (native `BarcodeDetector` + lazy-loaded `@zxing/browser` fallback) integrated into POS and Products. All **`62/62`** isolated backend tests and the Vite production build pass with zero new schema migrations (`001`–`003` untouched).
+All planned Phases 0–8 are complete. KiranaIQ now includes a strictly **read-only Gemini AI Business Assistant** grounded in Phase 6.1/7 verified store summaries (with graceful deterministic fallback when `GEMINI_API_KEY` is absent, timed out, or rate-limited), **route-level code splitting** cutting the initial JS bundle by **71.3%** (`1,037.65 kB` → `297.84 kB`, zero Vite chunk warnings), hardened HTTP security headers & dependency audit (`0` vulnerabilities), and a Render Blueprint (`render.yaml`) ready for Turso-backed deployment. All **`70/70`** automated backend tests pass.
 
 ## 2. Implemented Features
 
-### Phases 0–6.1 (Preserved)
+### Phases 0–7 (Preserved & Hardened)
 - Monorepo scaffold, libSQL migrations `001`–`003`, deterministic demo seed, DB-aware `/api/health`.
 - Revocable cookie-based auth (`scrypt`, SHA-256 sessions, exact Origin CSRF guard, bounded rate limiter).
-- Store-scoped `products`, `suppliers`, `purchases`, `inventory`, read-only `stock_movements` ledger, **POS Billing** (`/api/sales`, `/billing`) with keyboard-wedge USB scanner, FEFO batch splitting, and printable receipts.
-- **Stockouts, Intelligence & Alerts (`/api/stockouts`, `/api/intelligence`, `/api/alerts`):** Cumulative FEFO expiry forecasting, Capital-at-Risk & MRP-capped cost-floor discount guidance, smart reorder hardening, observed-history tracking, role-guarded alert actions, lifecycle auto-resolution/suppression, and searchable stockout logging.
+- Store-scoped `products`, `suppliers`, `purchases`, `inventory`, read-only `stock_movements` ledger, **POS Billing** (`/api/sales`, `/billing`) with USB + camera barcode scanning (`BarcodeDetector` + lazy `@zxing/browser`), FEFO batch splitting, and printable receipts.
+- **Stockouts, Intelligence & Alerts** (`/api/stockouts`, `/api/intelligence`, `/api/alerts`): cumulative FEFO expiry forecasting, Capital-at-Risk & MRP-capped cost-floor discounts, hardened reorder logic, observed-history tracking, role-guarded actions, lifecycle auto-resolution/suppression, and searchable stockout logging.
+- **Business Analytics & Trends** (`/api/analytics`, `/sales-analytics`, live Dashboard): Recharts v3 charts, batch-level COGS, Hamilton proportional discount allocation, drill-downs, inventory/supplier/stockout analytics.
 
-### Phase 7 — Business Analytics, Trends & Camera Barcode Scanning (New)
-- **Analytics API (`/api/analytics`):**
-  - `GET /overview`: 8 KPI cards with previous equivalent period comparisons (`grossSales`, `discounts`, `netSales`, `billCount`, `avgBillValue`, `unitsSold`, `grossProfit`, `grossMarginPct`), daily/weekly/monthly trend buckets in store timezone, payment breakdown, stockout summary.
-  - `GET /products`: Top 10 by revenue/quantity/profit, rising & declining SKUs, slow-moving SKUs (Phase 6.1), and category profitability/share breakdown.
-  - `GET /products/:productId`: Product drill-down (KPIs vs previous, daily chart, batches, stockout summary).
-  - `GET /operations`: Inventory valuation (strictly excluding expired/quarantined from sellable), expiry write-offs, Capital-at-Risk, stock movement trends, supplier/purchasing spend (no join multiplication), and stockout analytics strictly separating confirmed missed qty, unquantified shelf-empty sightings, and low-confidence heuristic estimates.
-- **Exact Profitability Math:** `sale_items.batch_id → batches.unit_cost_paise` COGS + Largest-Remainder (Hamilton) proportional bill-level discount allocation in integer paise; clearly disclosed as gross profit before tax/opex with cost-completeness warnings.
-- **Frontend (`client/src/`):** Upgraded `recharts` to `v3` and added `@zxing/browser`. Built `SalesAnalyticsPage` (3 tabs, `7d`/`30d`/`90d`/`Custom`/category/granularity filters), `ProductDrilldownModal`, live `DashboardPage` (honest empty states when no data exists), and `CameraBarcodeScannerModal` integrated into `BillingPage` (POS) and `ProductsPage` (catalog search).
+### Phase 8 — AI Assistant, Performance, Security & Deployment Readiness (New)
+- **Read-Only AI Business Assistant (`/api/ai`, `/ai-assistant`):**
+  - `GET /api/ai/status` & rate-limited `POST /api/ai/ask` (keyed by `userId`, `20` req / `5m`).
+  - Reuses Phase 6.1 & Phase 7 services verbatim; sends `GEMINI_API_KEY` only in `x-goog-api-key` header (never in URL); strips all PII/secrets/phones/emails.
+  - Treats user text & catalog labels as untrusted data; ignores spoofed `storeId`/`role`; clamps output to `4,000` chars; gracefully falls back to accurate deterministic summaries on missing key, timeout, `429` quota, or `5xx`.
+- **Frontend Performance:** Route-level `React.lazy()` + `<Suspense>` across all pages plus lazy-loaded `SalesTrendChart` on `DashboardPage`. Initial JS dropped **`1,037.65 kB` → `297.84 kB`** (`282.48 kB` → `94.03 kB` gzip) with **zero chunk-size warnings**.
+- **Security Hardening:** Disabled `X-Powered-By`; added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `Cross-Origin-Resource-Policy: same-site`, and production `Strict-Transport-Security`. Confirmed `0` prod vulnerabilities in `server/` and `client/`.
+- **Deployment Readiness:** Added `render.yaml` Blueprint (`kiranaiq-api` + `kiranaiq-web`), updated `.env.example` and `docs/DEPLOYMENT_GUIDE.md` with Turso, Render, cookie/CORS, and Gemini env configuration.
 
-## 3. Not Implemented Yet (Pending Phase 8)
-
-- Gemini AI natural-language explanations grounded in `metrics_snapshot_json`
-- Production Render + Turso deployment & bundle chunk splitting optimization
-
-## 4. Latest Verified Test Results (Phase 7)
+## 3. Latest Verified Test Results (Phase 8)
 
 | Check | Result | Notes |
 | --- | --- | --- |
 | `npm.cmd --prefix server run db:migrate` | **PASS** | `Applied: 0 \| Skipped: 3` (no new migration needed) |
-| `npm.cmd --prefix server run test` | **PASS** | **`62/62`** passed across 9 suites (`database: 12`, `auth: 8`, `products: 5`, `suppliers: 4`, `purchases: 6`, `inventory: 6`, `sales: 6`, `intelligence: 9`, `analytics: 6`), `0` failed, `7674.4618ms` |
-| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2526 modules`, `index-1Z7oWzXt.css` (`40.10 kB`), `esm-VhSIMpCo.js` (`458.40 kB`, lazy ZXing), `index-sBKa23Wd.js` (`1,037.65 kB`), `14.21s` *(chunk >500 kB warning noted)* |
-| Live `GET /api/health` | **PASS** | HTTP `200`, `databaseConfigured: true`, `databaseStatus: "connected"`, `databaseMode: "local"` |
-| Live unauth `/api/analytics/{overview,operations,products}` | **PASS** | HTTP `401` on all three |
-| Interactive browser / live camera testing | **NOT RUN** | Chrome remote debugging (`DevToolsActivePort`) & physical camera unavailable in CLI environment |
+| `npm.cmd --prefix server run test` | **PASS** | **`70/70`** passed across 10 suites (`database: 12`, `auth: 8`, `products: 5`, `suppliers: 4`, `purchases: 6`, `inventory: 6`, `sales: 6`, `intelligence: 9`, `analytics: 6`, `ai: 8`), `0` failed, `12873.3628ms` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2528 modules`, initial `index-DvZoRxIg.js` **`297.84 kB`** (`94.03 kB` gzip), **0 chunk warnings**, `17.08s` |
+| `npm.cmd --prefix server audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
+| `npm.cmd --prefix client audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
+| Live `GET /api/health` | **PASS** | HTTP `200`, `nosniff`, no `x-powered-by`, `databaseStatus: "connected"`, `databaseMode: "local"` |
+| Live unauth `/api/ai/status` & `/api/ai/ask` | **PASS** | HTTP `401`, `401` |
+| Interactive browser / webcam / printer QA | **NOT RUN** | Chrome remote debugging (`DevToolsActivePort`), webcam, and physical printer unavailable in CLI environment |
 
-## 5. Known / Unresolved Issues & Limitations
+## 4. Known Issues & Manual Deployment Requirements
 
-| Issue | Impact | Recommended Action |
+| Item | Impact | Next Step |
 | --- | --- | --- |
-| Main client JS bundle is `1,037.65 kB` (minified) with Vite chunk-size warning (Recharts v3 + Lucide) | Low–Medium | Route-level `React.lazy()` code splitting in Phase 8 hardening |
-| Camera barcode scanning requires HTTPS or `localhost` and a physical camera; untested in live Chrome here | Low | Manually verify on laptop webcam & Android Chrome before commercial rollout |
-| Gross profit excludes GST/taxes and operating expenses (not tracked in schema) | Low | Clearly disclosed on Analytics UI |
-| `Purchase` & `Opening Stock` modal dropdowns still fetch `limit: 100` active products; single-instance rate limiter; unused `HomePage.jsx` | Low | Documented previously |
+| Live production Render & Turso credentials (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CLIENT_ORIGIN`, `VITE_API_BASE_URL`, optional `GEMINI_API_KEY`) not provisioned yet | Required for live deploy | Set secrets in Render dashboard, run `db:migrate` against Turso |
+| Interactive Chrome QA (charts, camera barcode scanner, print receipt, mobile viewports) unverified in CLI | Medium | Run manual walkthrough on laptop webcam & Android Chrome after deploy |
+| Single-instance in-memory rate limiter (auth & AI) | Low (single Render instance) | Replace with Redis if scaling horizontally |
+| `Purchase` & `Opening Stock` modal dropdowns fetch `limit: 100` active products; unused `HomePage.jsx` | Low | Future UX polish |
+| No formal penetration test or external security certification claimed | Informational | Internal hardening review completed only |
 
-## 6. Next Phase
+## 5. Next Steps
 
-**Phase 8 — Gemini AI Assistant, Hardening & Deployment:**
-Integrate Gemini API strictly grounded in `metrics_snapshot_json` with deterministic fallback, add route-level code splitting and final security hardening, and deploy backend & frontend to Render backed by Turso.
+Complete manual browser/webcam/printer smoke testing, provision Turso database + Render services using `render.yaml`, set production secrets, and run `npm --prefix server run db:migrate`.

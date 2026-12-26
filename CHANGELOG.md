@@ -6,7 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 8: Gemini AI grounded explanations, route-level bundle splitting, security hardening, and Render + Turso deployment.
+- Live Render + Turso production deployment and manual browser/webcam/printer QA.
+
+## [0.9.0] - 2026-12-26
+
+### Added (Phase 8 — AI Business Assistant, Performance, Security & Deployment Readiness)
+- **Read-Only Gemini AI Business Assistant (`/api/ai`, `/ai-assistant`):** Backend-only Gemini REST integration (`x-goog-api-key` header, `gemini-2.5-flash` default) grounded in Phase 6.1/7 store summaries, with PII stripping, untrusted-data framing, bounded history/length/response clamping, user-keyed rate limiting, and deterministic fallback on missing key, timeout, `429`, or `5xx`.
+- **Route-Level Code Splitting:** Added `React.lazy()` + `<Suspense>` across all routes and lazy-loaded `SalesTrendChart` on `DashboardPage`. Cut initial JS bundle from `1,037.65 kB` → **`297.84 kB`** (`-71.3%`) with **zero chunk warnings**.
+- **Security Hardening:** Disabled `X-Powered-By`, added `nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self)`, `CORP`, and production `HSTS` headers; verified `0` prod vulnerabilities in `server/` and `client/`.
+- **Deployment Readiness:** Added `render.yaml` Blueprint and expanded `.env.example` & `docs/DEPLOYMENT_GUIDE.md`.
+- **Tests:** Added `server/test/ai.test.js` (8 tests) — total **`70/70 PASS`**.
 
 ## [0.8.0] - 2026-12-26
 

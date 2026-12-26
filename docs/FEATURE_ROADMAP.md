@@ -1,6 +1,6 @@
 # KiranaIQ — Feature Roadmap
 
-> **Current status:** Phase 7 (Business Analytics, Trends & Camera Barcode Scanning) **Complete**. Phase 8 below is pending.
+> **Current status:** All planned Phases 0–8 **Complete** (ready for live Render + Turso deployment and manual QA).
 
 ## Phase 0 — Project Foundation (`Complete`)
 - Monorepo scaffold (`client/`, `server/`, `docs/`), root scripts, `.env.example`, `.gitignore`.
@@ -46,9 +46,10 @@
 - Responsive `SalesAnalyticsPage`, `ProductDrilldownModal`, and live `DashboardPage`.
 - `CameraBarcodeScannerModal` integrated into `BillingPage` (POS) and `ProductsPage` (catalog lookup).
 
-## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Pending`)
-- Natural-language explanations and daily briefings powered by Gemini API grounded strictly in `metrics_snapshot_json`.
-- End-to-end hardening, error boundaries, security review, and production deployment on Render + Turso.
+## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Complete`)
+- Backend-only read-only Gemini REST integration (`/api/ai`, `/ai-assistant`) grounded in Phase 6.1/7 summaries with deterministic fallback, PII stripping, prompt-injection framing, and rate limiting.
+- Route-level `React.lazy()` code splitting cutting initial JS bundle by **71.3%** (`1,037.65 kB` → `297.84 kB`).
+- Security response headers, `npm audit --omit=dev` (`0` vulnerabilities), `render.yaml` Blueprint, and updated deployment docs.
 
 ## Future Horizon (Post-v1 SaaS)
 - Multi-store switching & consolidated reporting (leveraging existing `store_id` columns).

@@ -4,6 +4,30 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 8: AI Business Assistant, Performance Optimisation, Security Hardening & Deployment Readiness
+
+**Goal:** Ship a read-only Gemini-powered business assistant grounded in verified Phase 6.1/7 data, cut the `1.04 MB` initial frontend bundle via code splitting, harden HTTP security headers & verify dependencies, and prepare Turso + Render deployment configuration (`render.yaml`).
+
+**Key changes:**
+- **AI Business Assistant (`/api/ai`, `/ai-assistant`):**
+  - Backend-only native `fetch` integration to Gemini REST API (`gemini-2.5-flash` default, configurable via `GEMINI_MODEL` & `GEMINI_TIMEOUT_MS`), passing `GEMINI_API_KEY` solely in `x-goog-api-key` header (zero extra npm deps).
+  - Created `aiValidator.js`, `aiService.js` (`buildStoreAiContext`, `buildDeterministicFallbackAnswer`, `getAiStatus`, `askBusinessAssistant`), `aiController.js`, `aiRoutes.js` (mounted behind `requireAuth` + bounded `20/5m` user-keyed rate limiter; fixed `keyGenerator` option name during review).
+  - Reuses Phase 6.1 & Phase 7 services verbatim; strips emails/phones/passwords/tokens; treats user & DB strings as untrusted data; ignores spoofed `storeId`/`role`; clamps output to `4,000` chars; gracefully falls back to accurate deterministic summaries on missing key, timeout, `429`, or `5xx`.
+  - Created `AiAssistantPage.jsx` with 10 suggested prompts, period selector, read-only & mode badges, source tags, and bounded 6-turn history.
+- **Performance optimization:** Converted all route pages in `AppRoutes.jsx` to `React.lazy()` + `<Suspense>` and extracted `SalesTrendChart.jsx` on `DashboardPage.jsx` as a lazy chunk. Initial bundle dropped from **`1,037.65 kB` → `297.84 kB`** (`282.48 kB` → `94.03 kB` gzip, **`-71.3%`** raw), eliminating all Vite chunk-size warnings without raising the warning threshold.
+- **Security hardening:** Added security headers middleware in `app.js` (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `CORP`, prod `HSTS`), disabled `X-Powered-By`, and verified `npm audit --omit=dev` (`0` vulnerabilities in both `server/` and `client/`).
+- **Deployment readiness:** Created `render.yaml` Blueprint (`kiranaiq-api` + `kiranaiq-web`), updated `.env.example` (session/cookie + Gemini env vars) and `docs/DEPLOYMENT_GUIDE.md`.
+- **Tests:** Added `server/test/ai.test.js` (8 deterministic tests covering headers, auth, validation, missing key fallback, header-only key + PII stripping + output clamping, timeout/`429`/`500` fallback, prompt-injection store isolation + read-only DB invariant, and AI rate limiting).
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 0 | Skipped: 3`).
+- `npm.cmd --prefix server run test`: **PASS** (`70/70`, `0` failed, 10 suites, `12873.3628ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `2528 modules`, initial `index-DvZoRxIg.js 297.84 kB` / `94.03 kB` gzip, **0 warnings**, `17.08s`).
+- `npm.cmd --prefix server audit --omit=dev` & `client`: **PASS** (`found 0 vulnerabilities` on both).
+- Live `GET /api/health` → **HTTP 200** (`nosniff`, no `x-powered-by`, `databaseStatus: "connected"`, `databaseMode: "local"`); unauth `/api/ai/status` & `/api/ai/ask` → **HTTP 401**.
+
+---
+
 ## 2026-12-26 — Phase 7: Business Analytics, Trends & Camera Barcode Scanning
 
 **Goal:** Deliver real database-backed business analytics (overview KPIs, sales trends, product/category rankings & drill-downs, exact batch-cost gross profitability, inventory/supplier/stockout analytics), upgrade Recharts to v3, connect the main Dashboard, and add browser camera barcode scanning integrated with POS and Products — preserving all Phase 0–6.1 invariants and migrations (`001`–`003` untouched).

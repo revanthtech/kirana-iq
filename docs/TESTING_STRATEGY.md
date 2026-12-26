@@ -82,3 +82,8 @@ Total across all 8 suites (`npm.cmd --prefix server run test`): **`56/56 PASS`**
 
 Total across all 9 suites (`npm.cmd --prefix server run test`): **`62/62 PASS`**:
 - `server/test/analytics.test.js` (6 tests) — exact Largest-Remainder (Hamilton) bill-level discount allocation (zero rounding drift across equal & weighted splits); store-timezone (`Asia/Kolkata`) local date rollover; hand-calculated KPIs, FEFO multi-cost batch COGS, daily/weekly/monthly trend rollups, and category-filtered proportional discounts; product/category rankings & drill-down; expired/quarantined exclusion from sellable valuation, expiry write-off totals, zero purchase join multiplication, and strict separation of confirmed vs shelf-empty vs low-confidence estimated missed demand; empty-store safe zeros/nulls, strict `400` validation, cross-store isolation (`404`), and exact/unknown barcode catalog lookups.
+
+## 10. Phase 8 AI Business Assistant & Security Hardening Test Suite
+
+Total across all 10 suites (`npm.cmd --prefix server run test`): **`70/70 PASS`**:
+- `server/test/ai.test.js` (8 tests) — HTTP security headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self)`, removed `X-Powered-By`); unauth `401` and secret-free `/api/ai/status`; strict `400` validation (length, history size, `system` role rejection, range); missing `GEMINI_API_KEY` graceful deterministic fallback grounded in actual store data; header-only `x-goog-api-key` transmission (never URL), PII/secret stripping, and `4,000`-char output clamping; graceful fallback on timeout, `429` quota, and `500` upstream errors; cross-store isolation against prompt injection & read-only DB invariant; and `429` + `Retry-After` rate limiting.

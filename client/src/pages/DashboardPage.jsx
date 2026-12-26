@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Store,
@@ -16,15 +16,7 @@ import {
   ShoppingCart,
   BarChart3,
 } from 'lucide-react';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from 'recharts';
+const SalesTrendChart = lazy(() => import('../components/dashboard/SalesTrendChart.jsx'));
 import Card from '../components/ui/Card.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
@@ -272,24 +264,9 @@ export default function DashboardPage() {
                 description="Start recording sales in Billing (POS) to see live daily revenue trends."
               />
             ) : (
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={dailyTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="period" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(val) => `₹${Number(val).toFixed(2)}`} />
-                    <Area
-                      type="monotone"
-                      dataKey="salesInr"
-                      name="Net Sales (₹)"
-                      stroke="#059669"
-                      fill="#d1fae5"
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+              <Suspense fallback={<LoadingState label="Loading chart..." />}>
+                <SalesTrendChart data={dailyTrend} />
+              </Suspense>
             )}
           </Card>
         </div>

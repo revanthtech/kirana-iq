@@ -4,19 +4,21 @@
 
 ## Status
 
-**Current Phase:** Phase 7 — Business Analytics, Trends & Camera Barcode Scanning (**Complete**)
+**Current Phase:** Phase 8 — AI Business Assistant, Performance, Security & Deployment Readiness (**Complete**)
 
 Implemented so far:
-- Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files.
+- Monorepo scaffold (`client/`, `server/`, `docs/`), `render.yaml` Blueprint, and permanent project memory files.
 - Turso/libSQL database foundation with versioned migrations (`001`, `002`, `003`), deterministic demo seed (`npm run db:seed`), and DB-aware `GET /api/health`.
-- Real cookie-based authentication (`/api/auth/register`, `/login`, `/logout`, `/me`) with async `scrypt`, SHA-256-hashed revocable sessions, exact Origin CSRF guard, bounded rate limiting, and role/store isolation.
+- Real cookie-based authentication (`/api/auth/register`, `/login`, `/logout`, `/me`) with async `scrypt`, SHA-256-hashed revocable sessions, exact Origin CSRF guard, bounded rate limiting, HTTP security headers, and role/store isolation.
 - Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and archive/restore APIs + React UI.
 - Atomic multi-item purchase receiving (`/api/purchases`), batch-level inventory summaries separating sellable vs. expired stock, opening stock, concurrent-safe adjustments/write-offs, and read-only `stock_movements` audit ledger (`/api/inventory`).
 - Working POS checkout & sales history (`/api/sales`, `/billing`) with **both USB keyboard-wedge and browser camera barcode scanning** (`BarcodeDetector` + lazy `@zxing/browser`), strict FEFO batch deduction, oversell protection, cash/UPI/card payment, and printable customer receipts.
 - Missed-demand logging (`/api/stockouts`), hardened Phase 6.1 deterministic intelligence engine (`/api/intelligence`) with cumulative FEFO expiry forecasting, **Capital-at-Risk & cost-floor discount guidance**, and persistent role-guarded alerts/actions (`/api/alerts`, `/alerts`, `/expiry-intelligence`).
 - Full **Business Analytics & Trends** (`/api/analytics`, `/sales-analytics`, live Dashboard) powered by Recharts v3 with exact batch-level COGS, Hamilton proportional bill-discount allocation, product drill-downs, inventory/supplier/stockout analytics, and store-timezone date filtering.
+- Read-only **Gemini AI Business Assistant** (`/api/ai`, `/ai-assistant`) grounded in verified store summaries with deterministic fallback, prompt-injection hardening, and rate limiting.
+- Route-level `React.lazy()` code splitting cutting initial JS bundle by **71.3%** (`1,037.65 kB` → `297.84 kB`).
 
-Gemini AI integration and Render + Turso deployment are **not** implemented yet (Phase 8).
+Live public Render + Turso deployment requires provisioning your own cloud credentials (see `docs/DEPLOYMENT_GUIDE.md` and `render.yaml`).
 
 ## Technology Stack
 

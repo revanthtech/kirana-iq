@@ -244,3 +244,12 @@ export function fetchProductDrilldown(productId, params = {}) {
 export function fetchOperationsAnalytics(params = {}) {
   return apiRequest(`/analytics/operations${buildQueryString(params)}`);
 }
+
+// AI Business Assistant (Read-Only)
+export function fetchAiStatus() {
+  return apiRequest('/ai/status');
+}
+
+export function askAiAssistant(payload) {
+  return apiRequest('/ai/ask', { method: 'POST', body: payload });
+}

@@ -10,8 +10,9 @@ import stockoutRoutes from './stockoutRoutes.js';
 import alertRoutes from './alertRoutes.js';
 import intelligenceRoutes from './intelligenceRoutes.js';
 import analyticsRoutes from './analyticsRoutes.js';
+import { createAiRoutes } from './aiRoutes.js';
 
-export function createApiRoutes({ authRouteOptions } = {}) {
+export function createApiRoutes({ authRouteOptions, aiRouteOptions } = {}) {
   const router = Router();
 
   router.use('/health', healthRoutes);
@@ -25,6 +26,7 @@ export function createApiRoutes({ authRouteOptions } = {}) {
   router.use('/alerts', alertRoutes);
   router.use('/intelligence', intelligenceRoutes);
   router.use('/analytics', analyticsRoutes);
+  router.use('/ai', createAiRoutes(aiRouteOptions));
 
   return router;
 }

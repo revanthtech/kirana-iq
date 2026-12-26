@@ -116,9 +116,14 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Update all docs & memory files
 - [ ] Manual browser verification of charts, drill-down modal, and live webcam/phone camera scanning
 
-## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Pending`)
+## Phase 8 — Gemini AI Assistant, Hardening & Deployment (`Complete`)
 
-- [ ] Integrate Gemini API strictly in backend services grounded in `metrics_snapshot_json`
-- [ ] Ensure graceful fallback to deterministic explanation text on AI failure
-- [ ] Expand automated unit, integration, and smoke test coverage & security review
-- [ ] Deploy backend & frontend to Render backed by managed Turso database
+- [x] Implement strictly read-only `/api/ai/status` and rate-limited `/api/ai/ask` (native `fetch` to Gemini REST API via `x-goog-api-key` header, zero new backend deps)
+- [x] Ground AI strictly in Phase 6.1/7 verified store summaries (`buildStoreAiContext`), strip all PII/secrets, frame user/DB text as untrusted data, clamp oversized responses, and fall back gracefully to deterministic summaries on missing key/timeout/`429`/`5xx`
+- [x] Build `AiAssistantPage.jsx` with suggested prompts, period selector, read-only badge, mode indicator, data-source tags, and bounded 6-turn history
+- [x] Optimize frontend via route-level `React.lazy()` + `<Suspense>` and lazy-loaded `SalesTrendChart` — cut initial JS **`1,037.65 kB` → `297.84 kB`** (`-71.3%`, 0 chunk warnings)
+- [x] Harden Express security headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self)`, `CORP`, prod `HSTS`, removed `X-Powered-By`) and run `npm audit --omit=dev` (`0` vulnerabilities in server & client)
+- [x] Fix `aiRoutes.js` rate-limiter option (`keyGenerator`), add `render.yaml` Blueprint, update `.env.example` and `docs/DEPLOYMENT_GUIDE.md`
+- [x] Add `server/test/ai.test.js` (8 tests) — total **`70/70 PASS`**, client build **`PASS`**, live `/api/health` **`200`**
+- [x] Update all docs & project memory files
+- [ ] Provision Turso + Render secrets and run manual browser/camera/printer QA

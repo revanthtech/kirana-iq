@@ -39,8 +39,8 @@ Its core differentiator is connecting five operational signals into explainable 
 | **Backend framework** | Express (ES Modules) | `^5.1.0` |
 | **CORS / Env** | `cors` / `dotenv` | `^2.8.5` / `^16.5.0` |
 | **Database client** | Turso / libSQL (`@libsql/client`) | `^0.15.15` |
-| **AI (planned, Phase 8)** | Gemini API | Not installed yet |
-| **Deployment (planned)** | GitHub + Render + Turso | Not deployed yet |
+| **AI** | Gemini REST API (`gemini-2.5-flash` default, backend-only) | Implemented (native `fetch`, no SDK bloat) |
+| **Deployment** | GitHub + Render (`render.yaml`) + Turso | Blueprint ready (manual secrets pending) |
 
 ## 4. Actual Folder Structure
 
@@ -259,4 +259,4 @@ See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 5:** Billing (POS) & transactional FEFO batch deduction *(Complete)*
 - **Phase 6 & 6.1:** Stockout logging, cumulative FEFO expiry/velocity/reorder intelligence, Capital-at-Risk cost-floor guidance, role-guarded alerts, lifecycle auto-resolution/suppression & audit notes *(Complete)*
 - **Phase 7:** Business Analytics (Recharts v3, batch COGS, Hamilton discount allocation), live Dashboard & browser camera barcode scanning *(Complete)*
-- **Phase 8:** Gemini AI grounded explanations, hardening & Render + Turso deployment *(Next)*
+- **Phase 8:** Read-only Gemini AI assistant (with deterministic fallback), `React.lazy()` code splitting (`-71.3%` initial JS), security headers & audit, Render Blueprint *(Complete)*

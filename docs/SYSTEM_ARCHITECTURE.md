@@ -17,8 +17,8 @@ KiranaIQ uses a decoupled client-server architecture inside a simple monorepo:
                                                           ┌──────────────┴───────────────┐
                                                           │                              │
                                                ┌──────────▼──────────┐        ┌──────────▼──────────┐
-                                               │  Turso / libSQL     │        │  Gemini API         │
-                                               │  (@libsql/client)   │        │  (planned phase)    │
+                                               │  Turso / libSQL     │        │  Gemini REST API    │
+                                               │  (@libsql/client)   │        │  (read-only, Phase 8)│
                                                └─────────────────────┘        └─────────────────────┘
 ```
 

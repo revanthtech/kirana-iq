@@ -1,6 +1,6 @@
 # KiranaIQ — Deployment Guide
 
-> Production deployment guide for **KiranaIQ** using **Turso (libSQL)**, **Render**, and **GitHub**. Production deployment is planned for a later phase; this guide documents the required configuration as of Phase 2.
+> Production deployment guide for **KiranaIQ** using **Turso (libSQL)**, **Render** (`render.yaml` Blueprint included), and **GitHub**. Updated for Phase 8 deployment readiness.
 
 ## 1. Database Setup (Turso / libSQL)
 
@@ -24,6 +24,9 @@ This directory is excluded by `.gitignore`.
    - `COOKIE_SAME_SITE=none` *(required if frontend and backend live on separate `.onrender.com` subdomains, which are cross-site; automatically enforces `Secure` and `__Host-` cookie prefix. Use `lax` when sharing a custom apex domain.)*
    - `SESSION_TTL_HOURS=24` *(optional)*
    - `REMEMBER_SESSION_TTL_DAYS=14` *(optional)*
+   - `GEMINI_API_KEY=<optional-gemini-api-key>` *(optional — when unset, `/api/ai/ask` falls back to accurate deterministic summaries)*
+   - `GEMINI_MODEL=gemini-2.5-flash` *(optional)*
+   - `GEMINI_TIMEOUT_MS=15000` *(optional)*
    - `PORT=5000` (or let Render assign `PORT`)
    - Note: Production runs `app.set('trust proxy', 1)` so rate limiting reads client IP accurately behind Render's proxy. In-memory rate limiting is single-instance only.
 4. Run migrations against the production database:
