@@ -4,6 +4,25 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Local V1 QA Fix: Smart Reorder UI Visibility (`0.9.1`)
+
+**Root cause confirmed:**
+- Smart Reorder backend calculation in `server/src/services/intelligenceService.js` (`GET /api/intelligence/overview`) was already implemented and exact.
+- Verified live on `Namma Fresh Mart` → **Amul Taaza Milk 500ml (`MILK001`)**: `sellableQty: 45`, `expiringSoonUnsoldQty: 35`, `usableSellableQty: 10`, `reorderLevel: 10`, `dailyVelocity: 5` (`observedDays: 1`), `leadTimeDays: 1`, `confirmedMissedDemandQty: 2`, `recommendedOrderQty: 62`, `estimatedOrderCostPaise: 155000` (`₹1,550.00`, batch `MILK-B001`), `hasActiveExpiryRisk: true`.
+- However, **no React page rendered `overview.topReorderSuggestions` or `overview.skippedReorderReviews`** (`AlertsPage.jsx` fetched `/api/intelligence/overview` solely for the 4 summary cards and discarded the arrays).
+
+**Changes made (minimal, zero duplicate math):**
+- Created `client/src/components/purchases/SmartReorderTab.jsx` displaying the Actionable Reorder Queue (with sellable vs usable stock, excluded expiring-unsold count, velocity/cover, missed demand, priority/flags, order qty, est. cost, and **Receive** action) plus Paused & Zero-Sales Reviews (`skippedReorderReviews`).
+- Updated `client/src/pages/PurchasesPage.jsx` with `Purchase History` / `Smart Reorder` tabs supporting `/purchases?tab=reorder` deep linking, and added optional `prefill` prop to `PurchaseFormModal.jsx` to pre-fill supplier, product, and recommended order qty when clicking **Receive**.
+- Added direct `/purchases?tab=reorder` navigation links in `AlertsPage.jsx` (with live count badge) and `DashboardPage.jsx` (`Quick Navigation`).
+- Added exact Amul Taaza Milk 500ml regression test in `server/test/intelligence.test.js`.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run test`: **PASS** (`71/71`, `0` failed, 10 suites, `21315.0172ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `2529 modules`, `index-O88F-Vba.js 298.71 kB` / `94.38 kB` gzip, `PurchasesPage-CQcAcVle.js 32.81 kB`, **0 warnings**, `20.89s`). *(Initial build caught a relative import path typo in `SmartReorderTab.jsx`, fixed immediately.)*
+
+---
+
 ## 2026-12-26 — Phase 8: AI Business Assistant, Performance Optimisation, Security Hardening & Deployment Readiness
 
 **Goal:** Ship a read-only Gemini-powered business assistant grounded in verified Phase 6.1/7 data, cut the `1.04 MB` initial frontend bundle via code splitting, harden HTTP security headers & verify dependencies, and prepare Turso + Render deployment configuration (`render.yaml`).

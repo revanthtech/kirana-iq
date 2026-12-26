@@ -1089,4 +1089,70 @@ describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Aler
     assert.equal(r4.createdCount, 0);
     assert.equal(r4.suppressedCount, 1);
   });
+
+  it('reproduces Amul Taaza Milk 500ml QA case: excludes 35 expiring unsold packs from 45 sellable', () => {
+    const facts = {
+      products: [
+        {
+          id: 'p-taaza',
+          sku: 'MILK001',
+          name: 'Amul Taaza Milk 500ml',
+          category: 'Dairy',
+          unit: 'pack',
+          mrpPaise: 3000,
+          sellingPricePaise: 3000,
+          reorderLevel: 10,
+          isPerishable: true,
+          isActive: true,
+          supplierId: 'sup-dairy',
+          supplierName: 'Fresh Dairy Distributors',
+          leadTimeDays: 1,
+        },
+      ],
+      batches: [
+        {
+          id: 'b-taaza-1',
+          productId: 'p-taaza',
+          batchCode: 'MILK-B001',
+          receivedDate: '2026-12-26',
+          expiryDate: '2026-12-28', // 2 days left -> sells 10, 35 projected unsold
+          unitCostPaise: 2500,
+          initialQty: 50,
+          remainingQty: 45,
+          status: 'active',
+        },
+      ],
+      observationStartByProduct: new Map([['p-taaza', '2026-12-26']]), // 1 day observed
+      salesByProduct: new Map([['p-taaza', 5]]), // 5 packs/day velocity
+      stockoutsByProduct: new Map([
+        [
+          'p-taaza',
+          {
+            eventCount: 1,
+            quantifiedRequestCount: 1,
+            shelfEmptyObservationCount: 0,
+            confirmedMissedQty: 2,
+          },
+        ],
+      ]),
+    };
+
+    const result = computeStoreIntelligence(facts, {
+      todayIso: '2026-12-26',
+      lookbackDays: 30,
+      expiryHorizonDays: 14,
+    });
+
+    const rec = result.reorderSuggestions.find((r) => r.productId === 'p-taaza');
+    assert.ok(rec);
+    assert.equal(rec.sellableQty, 45);
+    assert.equal(rec.expiringSoonUnsoldQty, 35);
+    assert.equal(rec.usableSellableQty, 10);
+    assert.equal(rec.confirmedMissedDemandQty, 2);
+    assert.equal(rec.hasActiveExpiryRisk, true);
+    assert.equal(rec.daysOfStock, 2);
+    // coverTargetDays = max(1 + 7, 14) = 14 -> demandTarget = max(20, 5*14) + 2 = 72 -> order 72 - 10 = 62
+    assert.equal(rec.recommendedOrderQty, 62);
+    assert.equal(rec.estimatedOrderCostPaise, 155000);
+  });
 });

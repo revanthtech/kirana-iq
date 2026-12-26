@@ -21,7 +21,14 @@ function emptyLine() {
   };
 }
 
-export default function PurchaseFormModal({ open, suppliers = [], products = [], onClose, onSubmit }) {
+export default function PurchaseFormModal({
+  open,
+  suppliers = [],
+  products = [],
+  prefill = null,
+  onClose,
+  onSubmit,
+}) {
   const [supplierId, setSupplierId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(todayIso());
@@ -33,14 +40,26 @@ export default function PurchaseFormModal({ open, suppliers = [], products = [],
 
   useEffect(() => {
     if (!open) return;
-    setSupplierId('');
+    setSupplierId(prefill?.supplierId || '');
     setInvoiceNumber('');
     setPurchaseDate(todayIso());
-    setNotes('');
-    setLines([emptyLine()]);
+    setNotes(prefill?.notes || '');
+    setLines(
+      prefill?.productId
+        ? [
+            {
+              productId: prefill.productId,
+              batchCode: '',
+              expiryDate: '',
+              quantity: String(prefill.quantity || '1'),
+              unitCostRupees: prefill.unitCostRupees || '',
+            },
+          ]
+        : [emptyLine()]
+    );
     setErrors({});
     setServerError('');
-  }, [open]);
+  }, [open, prefill]);
 
   if (!open) return null;
 

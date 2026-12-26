@@ -1,8 +1,8 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.9.0`
-**Current phase:** Phase 8 — AI Business Assistant, Performance Optimisation, Security Hardening & Deployment Readiness (**Complete**)
+**Current version:** `0.9.1`
+**Current phase:** Phase 8.1 — Local V1 QA Fix: Smart Reorder UI Visibility (**Complete**)
 **Next phase:** Production Deployment & Manual Live Verification (Render + Turso + Gemini key)
 
 ## 1. Executive Summary
@@ -27,13 +27,17 @@ All planned Phases 0–8 are complete. KiranaIQ now includes a strictly **read-o
 - **Security Hardening:** Disabled `X-Powered-By`; added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `Cross-Origin-Resource-Policy: same-site`, and production `Strict-Transport-Security`. Confirmed `0` prod vulnerabilities in `server/` and `client/`.
 - **Deployment Readiness:** Added `render.yaml` Blueprint (`kiranaiq-api` + `kiranaiq-web`), updated `.env.example` and `docs/DEPLOYMENT_GUIDE.md` with Turso, Render, cookie/CORS, and Gemini env configuration.
 
-## 3. Latest Verified Test Results (Phase 8)
+### Post-Phase-8 Local QA Fix — Smart Reorder UI Visibility (`0.9.1`)
+- **Root cause:** `GET /api/intelligence/overview` already computed and returned `topReorderSuggestions` and `skippedReorderReviews` accurately (verified live on Amul Taaza Milk 500ml: `45` sellable − `35` expiring unsold = `10` usable, `2` confirmed missed, `62` recommended order qty, `₹1,550.00` est. cost), but no frontend page rendered them.
+- **Fix:** Added `SmartReorderTab.jsx` under **`/purchases?tab=reorder`** (reusing existing `fetchIntelligenceOverview` with zero duplicate math), optional prefill on `PurchaseFormModal` when clicking **Receive**, and direct discovery links from `AlertsPage` and `DashboardPage`.
+
+## 3. Latest Verified Test Results (Phase 8.1)
 
 | Check | Result | Notes |
 | --- | --- | --- |
 | `npm.cmd --prefix server run db:migrate` | **PASS** | `Applied: 0 \| Skipped: 3` (no new migration needed) |
-| `npm.cmd --prefix server run test` | **PASS** | **`70/70`** passed across 10 suites (`database: 12`, `auth: 8`, `products: 5`, `suppliers: 4`, `purchases: 6`, `inventory: 6`, `sales: 6`, `intelligence: 9`, `analytics: 6`, `ai: 8`), `0` failed, `12873.3628ms` |
-| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2528 modules`, initial `index-DvZoRxIg.js` **`297.84 kB`** (`94.03 kB` gzip), **0 chunk warnings**, `17.08s` |
+| `npm.cmd --prefix server run test` | **PASS** | **`71/71`** passed across 10 suites (`intelligence: 10`, including Amul Taaza Milk 500ml expiry-exclusion regression test), `0` failed, `21315.0172ms` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2529 modules`, initial `index-O88F-Vba.js` **`298.71 kB`** (`94.38 kB` gzip), `PurchasesPage-CQcAcVle.js` (`32.81 kB`), **0 chunk warnings**, `20.89s` |
 | `npm.cmd --prefix server audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | `npm.cmd --prefix client audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | Live `GET /api/health` | **PASS** | HTTP `200`, `nosniff`, no `x-powered-by`, `databaseStatus: "connected"`, `databaseMode: "local"` |

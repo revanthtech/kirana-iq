@@ -1,8 +1,10 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
   ShoppingCart,
+  Sparkles,
   Eye,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +15,7 @@ import EmptyState from '../components/ui/EmptyState.jsx';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
 import { LoadingState, ErrorBanner } from '../components/ui/Feedback.jsx';
 import PurchaseFormModal from '../components/purchases/PurchaseFormModal.jsx';
+import SmartReorderTab from '../components/purchases/SmartReorderTab.jsx';
 import {
   fetchPurchases,
   fetchPurchaseById,
@@ -25,6 +28,16 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 export default function PurchasesPage() {
   const { canManageCatalog } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'reorder' ? 'reorder' : 'history';
+
+  const setActiveTab = (tab) => {
+    if (tab === 'reorder') {
+      setSearchParams({ tab: 'reorder' });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
@@ -42,6 +55,7 @@ export default function PurchasesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalPrefill, setModalPrefill] = useState(null);
 
   const [detail, setDetail] = useState({ open: false, loading: false, data: null, error: '' });
 
@@ -103,7 +117,18 @@ export default function PurchasesPage() {
 
   const handleReceivePurchase = async (payload) => {
     await createPurchase(payload);
+    setModalPrefill(null);
     await loadPurchases();
+  };
+
+  const handleReorderPrefill = (suggestion) => {
+    setModalPrefill({
+      supplierId: suggestion.supplierId || '',
+      productId: suggestion.productId,
+      quantity: suggestion.recommendedOrderQty,
+      notes: `Smart Reorder: ${suggestion.productName} (usable: ${suggestion.usableSellableQty}, missed: ${suggestion.confirmedMissedDemandQty})`,
+    });
+    setModalOpen(true);
   };
 
   return (
@@ -118,7 +143,10 @@ export default function PurchasesPage() {
         {canManageCatalog ? (
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={() => {
+              setModalPrefill(null);
+              setModalOpen(true);
+            }}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
@@ -129,6 +157,43 @@ export default function PurchasesPage() {
         )}
       </div>
 
+      {/* Tabs */}
+      <div className="border-b border-slate-200 flex gap-6">
+        <button
+          type="button"
+          onClick={() => setActiveTab('history')}
+          className={`pb-3 inline-flex items-center gap-2 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+            activeTab === 'history'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <ShoppingCart className="h-4 w-4" />
+          Purchase History
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reorder')}
+          className={`pb-3 inline-flex items-center gap-2 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+            activeTab === 'reorder'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          Smart Reorder
+        </button>
+      </div>
+
+      {activeTab === 'reorder' && (
+        <SmartReorderTab
+          canManageCatalog={canManageCatalog}
+          onRecordPurchase={handleReorderPrefill}
+        />
+      )}
+
+      {activeTab === 'history' && (
+      <>
       <Card bodyClassName="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
@@ -280,6 +345,8 @@ export default function PurchasesPage() {
           </>
         )}
       </Card>
+      </>
+      )}
 
       {/* Detail Modal */}
       {detail.open && (
@@ -390,7 +457,11 @@ export default function PurchasesPage() {
         open={modalOpen}
         suppliers={suppliers}
         products={products}
-        onClose={() => setModalOpen(false)}
+        prefill={modalPrefill}
+        onClose={() => {
+          setModalOpen(false);
+          setModalPrefill(null);
+        }}
         onSubmit={handleReceivePurchase}
       />
     </div>

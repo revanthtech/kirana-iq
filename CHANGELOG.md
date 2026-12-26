@@ -8,6 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ### Planned
 - Live Render + Turso production deployment and manual browser/webcam/printer QA.
 
+## [0.9.1] - 2026-12-26
+
+### Fixed (Local V1 QA — Smart Reorder UI Visibility)
+- Exposed backend-computed `topReorderSuggestions` and `skippedReorderReviews` in a new **Smart Reorder** tab at `/purchases?tab=reorder` (`SmartReorderTab.jsx`), reusing `GET /api/intelligence/overview` with zero duplicate math.
+- Added optional `prefill` prop to `PurchaseFormModal.jsx` so clicking **Receive** opens the purchase form pre-populated with supplier, product, and recommended order qty.
+- Added direct `/purchases?tab=reorder` discovery links in `AlertsPage.jsx` (with live badge count) and `DashboardPage.jsx`.
+- Added deterministic regression test for the Amul Taaza Milk 500ml expiry-exclusion case (`45` sellable − `35` expiring unsold = `10` usable, `2` missed, `62` order qty) — total **`71/71 PASS`**.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added (Phase 8 — AI Business Assistant, Performance, Security & Deployment Readiness)

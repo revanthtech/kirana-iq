@@ -126,4 +126,5 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Fix `aiRoutes.js` rate-limiter option (`keyGenerator`), add `render.yaml` Blueprint, update `.env.example` and `docs/DEPLOYMENT_GUIDE.md`
 - [x] Add `server/test/ai.test.js` (8 tests) — total **`70/70 PASS`**, client build **`PASS`**, live `/api/health` **`200`**
 - [x] Update all docs & project memory files
+- [x] Fix Smart Reorder UI visibility defect — add `SmartReorderTab.jsx` at `/purchases?tab=reorder`, prefill `PurchaseFormModal`, link from `AlertsPage` & `DashboardPage`, add Amul Taaza Milk 500ml regression test (`71/71 PASS`)
 - [ ] Provision Turso + Render secrets and run manual browser/camera/printer QA

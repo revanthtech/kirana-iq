@@ -62,9 +62,9 @@ const QUICK_ACTIONS = [
     icon: Boxes,
   },
   {
-    label: 'Purchases',
-    description: 'Receive distributor stock',
-    to: '/purchases',
+    label: 'Smart Reorder',
+    description: 'Expiry-aware purchase suggestions',
+    to: '/purchases?tab=reorder',
     icon: ShoppingCart,
   },
 ];
