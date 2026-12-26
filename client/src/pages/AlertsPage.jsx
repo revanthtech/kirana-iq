@@ -23,6 +23,7 @@ import EmptyState from '../components/ui/EmptyState.jsx';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
 import { LoadingState, ErrorBanner } from '../components/ui/Feedback.jsx';
 import LogStockoutModal from '../components/alerts/LogStockoutModal.jsx';
+import ApplyDiscountModal from '../components/alerts/ApplyDiscountModal.jsx';
 import {
   fetchAlerts,
   fetchAlertById,
@@ -92,7 +93,8 @@ export default function AlertsPage() {
   const [historyLoadingId, setHistoryLoadingId] = useState(null);
   const [noteDraftByAlert, setNoteDraftByAlert] = useState({});
 
-  // Stockouts tab
+  // Stockouts tab & Apply Discount modal
+  const [discountModalAlert, setDiscountModalAlert] = useState(null);
   const [stockouts, setStockouts] = useState([]);
   const [soPagination, setSoPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [soFilters, setSoFilters] = useState({ eventType: '', page: 1 });
@@ -197,6 +199,27 @@ export default function AlertsPage() {
       await loadAlerts();
     } catch (err) {
       setAlertsError(err.message || 'Could not record action.');
+    } finally {
+      setBusyAlertId(null);
+    }
+  };
+
+  const handleApplyDiscountAction = async (alertId, payload) => {
+    setBusyAlertId(alertId);
+    setAlertsError('');
+    try {
+      const res = await recordAlertAction(alertId, payload);
+      setHistoryByAlert((prev) => ({ ...prev, [alertId]: res.actions || [] }));
+      if (payload.applyDiscount) {
+        setRefreshMsg(
+          `Clearance discount applied: selling price updated to ${formatPaiseToInr(res.product?.sellingPricePaise)} across Products, POS, and Expiry Intelligence.`
+        );
+      } else {
+        setRefreshMsg('Offline discount recorded in alert history (catalog price unchanged).');
+      }
+      await Promise.all([loadAlerts(), loadOverview()]);
+    } catch (err) {
+      throw err;
     } finally {
       setBusyAlertId(null);
     }
@@ -426,6 +449,15 @@ export default function AlertsPage() {
                           {snap?.productIsActive === false && (
                             <StatusBadge variant="neutral">Archived SKU</StatusBadge>
                           )}
+                          {snap?.discountApplied?.applied === true && (
+                            <StatusBadge variant="success">
+                              Price updated: {formatPaiseToInr(snap.discountApplied.previousPricePaise)}{' '}
+                              → {formatPaiseToInr(snap.discountApplied.newPricePaise)}
+                            </StatusBadge>
+                          )}
+                          {snap?.discountApplied?.applied === false && (
+                            <StatusBadge variant="neutral">Offline discount recorded</StatusBadge>
+                          )}
                           {alert.isDemo && (
                             <span className="text-[10px] font-medium uppercase text-amber-700">
                               Demo
@@ -470,11 +502,11 @@ export default function AlertsPage() {
                           <button
                             type="button"
                             disabled={busyAlertId === alert.id}
-                            onClick={() => handleAction(alert.id, 'marked_discount')}
+                            onClick={() => setDiscountModalAlert(alert)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                           >
                             <Tag className="h-3.5 w-3.5" />
-                            Mark Discounted
+                            Apply / Record Discount
                           </button>
                         )}
                         {!isClosed &&
@@ -741,6 +773,13 @@ export default function AlertsPage() {
         open={soModalOpen}
         onClose={() => setSoModalOpen(false)}
         onSubmit={handleLogStockout}
+      />
+
+      <ApplyDiscountModal
+        open={Boolean(discountModalAlert)}
+        alert={discountModalAlert}
+        onClose={() => setDiscountModalAlert(null)}
+        onConfirm={handleApplyDiscountAction}
       />
     </div>
   );

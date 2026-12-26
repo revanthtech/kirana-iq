@@ -1,8 +1,8 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.9.1`
-**Current phase:** Phase 8.1 — Local V1 QA Fix: Smart Reorder UI Visibility (**Complete**)
+**Current version:** `0.9.2`
+**Current phase:** Phase 8.2 — Local V1 QA Fix: Expiry Clearance Discount Workflow (**Complete**)
 **Next phase:** Production Deployment & Manual Live Verification (Render + Turso + Gemini key)
 
 ## 1. Executive Summary
@@ -36,8 +36,8 @@ All planned Phases 0–8 are complete. KiranaIQ now includes a strictly **read-o
 | Check | Result | Notes |
 | --- | --- | --- |
 | `npm.cmd --prefix server run db:migrate` | **PASS** | `Applied: 0 \| Skipped: 3` (no new migration needed) |
-| `npm.cmd --prefix server run test` | **PASS** | **`73/73`** passed across 10 suites (`intelligence: 12`, incl. `lookbackDays` & `expiryHorizonDays` sensitivity tests), `0` failed, `12879.3678ms` |
-| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2529 modules`, initial `index-DnpIc5Io.js` **`298.71 kB`** (`94.38 kB` gzip), `PurchasesPage-C5jAuPNM.js` (`33.50 kB`), **0 chunk warnings**, `15.89s` |
+| `npm.cmd --prefix server run test` | **PASS** | **`74/74`** passed across 10 suites (`intelligence: 13`, incl. cross-module apply-discount vs offline-record test), `0` failed, `9349.0316ms` |
+| `npm.cmd --prefix client run build` | **PASS** | `vite v6.4.6`, `2530 modules`, initial `index-DHnmIgXa.js` **`298.71 kB`** (`94.38 kB` gzip), `AlertsPage-B0uEK820.js` (`40.01 kB`), **0 chunk warnings**, `17.52s` |
 | `npm.cmd --prefix server audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | `npm.cmd --prefix client audit --omit=dev` | **PASS** | `found 0 vulnerabilities` |
 | Live `GET /api/health` | **PASS** | HTTP `200`, `nosniff`, no `x-powered-by`, `databaseStatus: "connected"`, `databaseMode: "local"` |

@@ -8,6 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ### Planned
 - Live Render + Turso production deployment and manual browser/webcam/printer QA.
 
+## [0.9.2] - 2026-12-26
+
+### Fixed (Local V1 QA — Expiry Clearance Discount Workflow)
+- Separated **Apply clearance price in KiranaIQ** (`applyDiscount: true`, atomically updates `products.selling_price_paise` across Products, POS, Expiry Intelligence, and future Sales Analytics) from **Record offline discount only** (`applyDiscount: false`, audit note only) and explicit **Resolve vs. Keep Acknowledged** control (`resolveAlert`).
+- Enforced strict server-side pricing guards (strict price reduction, MRP ceiling, `400 BELOW_COST_FLOOR` unless confirmed, `expiry_risk` alerts only, `owner`/`manager` role) and rich audit history (`₹old → ₹new`, % off, cost-floor status).
+- Added `ApplyDiscountModal.jsx`, price-updated / offline-discount pills in `AlertsPage.jsx`, and `At cost floor` label in `ExpiryIntelligencePage.jsx`.
+- Added cross-module regression test verifying price propagation across Products, POS catalog/checkout, Expiry Intelligence (`16%` → `3%`), and Sales Analytics (`₹26` net, `₹25` COGS, `₹1` gross profit) — total **`74/74 PASS`**.
+
 ## [0.9.1] - 2026-12-26
 
 ### Fixed (Local V1 QA — Smart Reorder UI Visibility)

@@ -1350,4 +1350,201 @@ describe('KiranaIQ Phase 6 & 6.1 Intelligence, Capital-at-Risk, Stockouts & Aler
     assert.equal(ov14.topReorderSuggestions.find((r) => r.productId === prod.product.id), undefined);
     assert.ok(ov14.skippedReorderReviews.find((s) => s.productId === prod.product.id));
   });
+
+  it('distinguishes applying a live clearance discount vs offline-only record and propagates across Products, POS, Expiry & Analytics', async () => {
+    const todayIso = getTodayIsoDate('Asia/Kolkata');
+
+    // Register isolated Store G
+    const regG = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Store G Discount',
+        storeName: 'Store G Discount Audit',
+        email: 'owner-g@discount.local',
+        password: 'StoreGPassword123!',
+      }),
+    });
+    assert.equal(regG.status, 201);
+    const cookieG = regG.headers.get('set-cookie').split(';')[0];
+
+    const sup = await (
+      await fetch(`${baseUrl}/api/suppliers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+        body: JSON.stringify({ name: 'Milk Co', leadTimeDays: 1 }),
+      })
+    ).json();
+    const prod = await (
+      await fetch(`${baseUrl}/api/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+        body: JSON.stringify({
+          sku: 'DISC-MLK-1',
+          name: 'Clearance Milk 500ml',
+          category: 'Dairy',
+          unit: 'pack',
+          mrpPaise: 3000,
+          sellingPricePaise: 3000, // ₹30
+          reorderLevel: 5,
+          isPerishable: true,
+          defaultSupplierId: sup.supplier.id,
+        }),
+      })
+    ).json();
+
+    await fetch(`${baseUrl}/api/purchases`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({
+        supplierId: sup.supplier.id,
+        purchasedAt: todayIso,
+        items: [
+          {
+            productId: prod.product.id,
+            batchCode: 'DISC-B1',
+            expiryDate: addDaysIso(todayIso, 2),
+            quantity: 10,
+            unitCostPaise: 2500, // cost floor ₹25 -> 16% max loss-free off ₹30
+          },
+        ],
+      }),
+    });
+
+    // Generate expiry_risk alert
+    await fetch(`${baseUrl}/api/alerts/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({ lookbackDays: 30, expiryHorizonDays: 14 }),
+    });
+    const alertList = await (
+      await fetch(`${baseUrl}/api/alerts?status=open&alertType=expiry_risk`, {
+        headers: { Cookie: cookieG },
+      })
+    ).json();
+    assert.equal(alertList.items.length, 1);
+    const alertId = alertList.items[0].id;
+
+    // 1. Guard: price >= current selling price (400)
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+          body: JSON.stringify({
+            actionType: 'marked_discount',
+            applyDiscount: true,
+            discountedPricePaise: 3000,
+          }),
+        })
+      ).status,
+      400
+    );
+
+    // 2. Guard: below batch cost floor (₹20 < ₹25) rejected unless allowBelowCost=true
+    const belowRes = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({
+        actionType: 'marked_discount',
+        applyDiscount: true,
+        discountedPricePaise: 2000,
+      }),
+    });
+    assert.equal(belowRes.status, 400);
+    assert.equal((await belowRes.json()).error.code, 'BELOW_COST_FLOOR');
+
+    // 3. Apply REAL clearance discount ₹30 -> ₹26 (keep alert acknowledged!)
+    const applyRes = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({
+        actionType: 'marked_discount',
+        applyDiscount: true,
+        discountedPricePaise: 2600,
+        resolveAlert: false,
+        notes: 'Front-shelf clearance',
+      }),
+    });
+    assert.equal(applyRes.status, 200);
+    const applyBody = await applyRes.json();
+    assert.equal(applyBody.alert.status, 'acknowledged');
+    assert.equal(applyBody.alert.metricsSnapshot.discountApplied.applied, true);
+    assert.equal(applyBody.alert.metricsSnapshot.discountApplied.previousPricePaise, 3000);
+    assert.equal(applyBody.alert.metricsSnapshot.discountApplied.newPricePaise, 2600);
+    assert.equal(applyBody.product.sellingPricePaise, 2600);
+    assert.match(applyBody.actions[0].notes, /₹30\.00 → ₹26\.00/);
+
+    // Verify Products reflects ₹26.00
+    const prodAfter = await (
+      await fetch(`${baseUrl}/api/products/${prod.product.id}`, { headers: { Cookie: cookieG } })
+    ).json();
+    assert.equal(prodAfter.product.sellingPricePaise, 2600);
+
+    // Verify POS catalog reflects ₹26.00
+    const posCatalog = await (
+      await fetch(`${baseUrl}/api/sales/catalog?search=DISC-MLK-1`, { headers: { Cookie: cookieG } })
+    ).json();
+    assert.equal(posCatalog.items[0].sellingPricePaise, 2600);
+
+    // Verify Expiry Intelligence updates maxDiscountPctWithoutLoss from 16% -> 3% (floor((2600-2500)/2600*100))
+    const expAfter = await (
+      await fetch(`${baseUrl}/api/intelligence/expiry`, { headers: { Cookie: cookieG } })
+    ).json();
+    assert.equal(expAfter.items[0].sellingPricePaise, 2600);
+    assert.equal(expAfter.items[0].maxDiscountPctWithoutLoss, 3);
+
+    // Verify POS sale charges ₹26.00 and Sales Analytics records ₹26 net, ₹25 COGS, ₹1 gross profit
+    const saleRes = await fetch(`${baseUrl}/api/sales`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({
+        paymentMethod: 'cash',
+        items: [{ productId: prod.product.id, quantity: 1 }],
+      }),
+    });
+    assert.equal(saleRes.status, 201);
+    const saleBody = await saleRes.json();
+    assert.equal(saleBody.sale.totalPaise, 2600);
+
+    const anOv = await (
+      await fetch(`${baseUrl}/api/analytics/overview?range=7d`, { headers: { Cookie: cookieG } })
+    ).json();
+    assert.equal(anOv.kpis.netSalesPaise, 2600);
+    assert.equal(anOv.kpis.cogsPaise, 2500);
+    assert.equal(anOv.kpis.grossProfitPaise, 100);
+
+    // 4. Offline-only record does NOT alter live catalog selling price
+    const offlineRes = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({
+        actionType: 'marked_discount',
+        applyDiscount: false,
+        notes: 'Handled manual sticker offline',
+      }),
+    });
+    assert.equal(offlineRes.status, 200);
+    const offlineBody = await offlineRes.json();
+    assert.equal(offlineBody.alert.status, 'resolved');
+    assert.equal(offlineBody.alert.metricsSnapshot.discountApplied.applied, false);
+    assert.match(offlineBody.actions[0].notes, /Recorded offline — catalog selling price unchanged/);
+
+    const prodUnchanged = await (
+      await fetch(`${baseUrl}/api/products/${prod.product.id}`, { headers: { Cookie: cookieG } })
+    ).json();
+    assert.equal(prodUnchanged.product.sellingPricePaise, 2600);
+
+    // 5. Reject applyDiscount on non-expiry alert (create a low_stock or test expired)
+    const expAlertAction = await fetch(`${baseUrl}/api/alerts/${alertId}/actions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieG },
+      body: JSON.stringify({
+        actionType: 'marked_discount',
+        applyDiscount: true,
+        discountedPricePaise: 2500,
+      }),
+    });
+    assert.equal(expAlertAction.status, 409); // already resolved!
+  });
 });

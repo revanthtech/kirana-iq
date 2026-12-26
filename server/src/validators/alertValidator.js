@@ -106,6 +106,13 @@ export function validateAlertActionInput(body) {
       ? null
       : String(body.notes).trim();
 
+  const applyDiscount = body.applyDiscount === true;
+  const allowBelowCost = body.allowBelowCost === true;
+  const resolveAlert = body.resolveAlert === undefined ? true : Boolean(body.resolveAlert);
+
+  let discountPercent = null;
+  let discountedPricePaise = null;
+
   const details = {};
   if (!ALL_ALERT_ACTION_TYPES.has(actionType)) {
     details.actionType = 'Invalid alert action type.';
@@ -117,11 +124,54 @@ export function validateAlertActionInput(body) {
     details.notes = 'Notes must be 500 characters or fewer.';
   }
 
+  if (applyDiscount) {
+    if (actionType !== 'marked_discount') {
+      details.applyDiscount = 'applyDiscount is only valid with actionType marked_discount.';
+    }
+
+    const hasPct =
+      body.discountPercent !== undefined &&
+      body.discountPercent !== null &&
+      body.discountPercent !== '';
+    const hasPrice =
+      body.discountedPricePaise !== undefined &&
+      body.discountedPricePaise !== null &&
+      body.discountedPricePaise !== '';
+
+    if (hasPct && hasPrice) {
+      details.discountPercent = 'Provide either discountPercent or discountedPricePaise, not both.';
+    } else if (!hasPct && !hasPrice) {
+      details.discountPercent = 'Provide either a discount percentage or a new selling price.';
+    } else if (hasPct) {
+      const parsedPct = Number(body.discountPercent);
+      if (!Number.isFinite(parsedPct) || parsedPct <= 0 || parsedPct > 90) {
+        details.discountPercent = 'Discount percentage must be greater than 0 and at most 90.';
+      } else {
+        discountPercent = Math.round(parsedPct * 100) / 100;
+      }
+    } else if (hasPrice) {
+      const parsedPrice = Number(body.discountedPricePaise);
+      if (!Number.isInteger(parsedPrice) || parsedPrice < 0) {
+        details.discountedPricePaise = 'Discounted price must be a non-negative integer in paise.';
+      } else {
+        discountedPricePaise = parsedPrice;
+      }
+    }
+  }
+
   if (Object.keys(details).length > 0) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', details);
   }
 
-  return { actionType, notes };
+  return {
+    actionType,
+    notes,
+    applyDiscount,
+    discountPercent,
+    discountedPricePaise,
+    allowBelowCost,
+    resolveAlert,
+  };
 }
 
 export function validateIntelligenceParams(query = {}) {

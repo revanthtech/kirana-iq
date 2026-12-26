@@ -127,4 +127,5 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Add `server/test/ai.test.js` (8 tests) — total **`70/70 PASS`**, client build **`PASS`**, live `/api/health` **`200`**
 - [x] Update all docs & project memory files
 - [x] Fix Smart Reorder UI visibility defect — add `SmartReorderTab.jsx` at `/purchases?tab=reorder`, prefill `PurchaseFormModal`, link from `AlertsPage` & `DashboardPage`, add Amul Taaza Milk 500ml regression test (`71/71 PASS`)
+- [x] Fix Expiry Clearance Discount workflow — add `ApplyDiscountModal.jsx` and atomic `applyDiscount` support distinguishing live price updates, offline-only records, and alert resolution (`74/74 PASS`)
 - [ ] Provision Turso + Render secrets and run manual browser/camera/printer QA

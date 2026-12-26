@@ -193,7 +193,11 @@ export default function ExpiryIntelligencePage() {
                           )}
                         </div>
                       ) : (
-                        <span className="text-slate-500">No margin buffer</span>
+                        <span className="text-slate-500">
+                          {item.sellingPricePaise === item.unitCostPaise
+                            ? `At cost floor (${formatPaiseToInr(item.unitCostPaise)})`
+                            : `No margin buffer (floor ${formatPaiseToInr(item.unitCostPaise)})`}
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">

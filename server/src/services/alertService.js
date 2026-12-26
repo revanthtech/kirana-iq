@@ -12,6 +12,20 @@ import {
   updateAlertStatusAndSnapshot,
   insertAlertAction,
 } from '../repositories/alertRepository.js';
+import { findProductById, updateProduct } from '../repositories/productRepository.js';
+
+function formatPaiseShort(paise) {
+  return `₹${(Number(paise || 0) / 100).toFixed(2)}`;
+}
+
+async function getBatchCostFloorPaise(db, storeId, batchId) {
+  if (!batchId) return null;
+  const res = await db.execute({
+    sql: 'SELECT unit_cost_paise FROM batches WHERE store_id = ? AND id = ? LIMIT 1;',
+    args: [storeId, batchId],
+  });
+  return res.rows[0] ? Number(res.rows[0].unit_cost_paise) : null;
+}
 
 export async function getAlerts(db, storeId, query) {
   return listAlerts(db, storeId, query);
@@ -27,16 +41,15 @@ export async function getAlertDetailOrThrow(db, storeId, alertId) {
 }
 
 /**
- * Records a shopkeeper action against an alert inside a write transaction
- * and enforces role permissions and valid state transitions.
+ * Records a shopkeeper action against an alert inside a write transaction,
+ * enforcing role permissions and valid state transitions.
  *
- * Role policy:
- * - cashier: informational actions only ('acknowledged', 'note_added')
- * - owner / manager: all alert actions including resolution and dismissal
- *
- * State-transition policy:
- * - resolved / dismissed alerts reject all status-changing transitions (409)
- * - note_added remains permitted for audit trail annotations
+ * Discount semantics (marked_discount):
+ * - applyDiscount: true -> atomically updates products.selling_price_paise so Products,
+ *   POS, Expiry Intelligence, and future Sales Analytics reflect the exact clearance price.
+ *   Enforces MRP ceiling, strict price reduction, and batch cost-floor guard unless allowBelowCost=true.
+ *   Honors resolveAlert (true -> 'resolved', false -> 'acknowledged').
+ * - applyDiscount: false -> record-only audit note (does NOT alter catalog price).
  */
 export async function recordAlertAction(db, auth, alertId, input) {
   const isManagerialRole = auth.role === 'owner' || auth.role === 'manager';
@@ -74,19 +87,144 @@ export async function recordAlertAction(db, auth, alertId, input) {
       );
     }
 
+    let actionNotes = input.notes;
+    let discountMeta = null;
+    let updatedProduct = null;
+
+    if (input.actionType === 'marked_discount' && input.applyDiscount) {
+      if (existing.alertType !== 'expiry_risk') {
+        throw new AppError(
+          400,
+          'INVALID_DISCOUNT_TARGET',
+          'Clearance price discounts can only be applied directly from expiry-risk alerts.'
+        );
+      }
+
+      const product = await findProductById(tx, auth.storeId, existing.productId);
+      if (!product) {
+        throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Linked product not found.');
+      }
+      if (!product.isActive) {
+        throw new AppError(
+          400,
+          'ARCHIVED_PRODUCT',
+          'Restore this archived product before applying a live clearance price discount.'
+        );
+      }
+
+      const prevPricePaise = product.sellingPricePaise;
+      const newPricePaise =
+        input.discountedPricePaise !== null
+          ? input.discountedPricePaise
+          : Math.round((prevPricePaise * (100 - input.discountPercent)) / 100);
+
+      if (newPricePaise >= prevPricePaise) {
+        throw new AppError(
+          400,
+          'INVALID_DISCOUNT_PRICE',
+          `New selling price (${formatPaiseShort(newPricePaise)}) must be lower than current selling price (${formatPaiseShort(prevPricePaise)}).`,
+          { discountedPricePaise: 'Must be lower than the current selling price.' }
+        );
+      }
+
+      if (product.mrpPaise > 0 && newPricePaise > product.mrpPaise) {
+        throw new AppError(
+          400,
+          'INVALID_DISCOUNT_PRICE',
+          `New selling price (${formatPaiseShort(newPricePaise)}) cannot exceed MRP (${formatPaiseShort(product.mrpPaise)}).`,
+          { discountedPricePaise: 'Cannot exceed MRP.' }
+        );
+      }
+
+      const costFloorPaise =
+        (await getBatchCostFloorPaise(tx, auth.storeId, existing.batchId)) ??
+        (typeof existing.metricsSnapshot?.unitCostPaise === 'number'
+          ? existing.metricsSnapshot.unitCostPaise
+          : null);
+
+      const belowCostFloor =
+        costFloorPaise !== null && Number.isFinite(costFloorPaise) && newPricePaise < costFloorPaise;
+
+      if (belowCostFloor && !input.allowBelowCost) {
+        throw new AppError(
+          400,
+          'BELOW_COST_FLOOR',
+          `Discounted price (${formatPaiseShort(newPricePaise)}) is below batch purchase cost floor (${formatPaiseShort(costFloorPaise)}). Confirm below-cost clearance to proceed.`,
+          { allowBelowCost: 'Confirm below-cost clearance to sell below purchase cost.' }
+        );
+      }
+
+      const effectivePct =
+        prevPricePaise > 0
+          ? Math.round(((prevPricePaise - newPricePaise) / prevPricePaise) * 1000) / 10
+          : 0;
+
+      updatedProduct = await updateProduct(
+        tx,
+        auth.storeId,
+        product.id,
+        { sellingPricePaise: newPricePaise },
+        nowIso
+      );
+
+      discountMeta = {
+        applied: true,
+        mode: 'catalog_price_update',
+        previousPricePaise: prevPricePaise,
+        newPricePaise,
+        discountPercent: effectivePct,
+        batchCostFloorPaise: costFloorPaise,
+        belowCostFloor,
+        appliedAt: nowIso,
+        appliedBy: auth.userId,
+      };
+
+      const prefix = `Applied live price discount: ${formatPaiseShort(prevPricePaise)} → ${formatPaiseShort(newPricePaise)} (${effectivePct}% off${belowCostFloor ? ', BELOW cost floor' : costFloorPaise !== null ? `, cost floor ${formatPaiseShort(costFloorPaise)}` : ''}). Status: ${input.resolveAlert ? 'resolved' : 'kept acknowledged'}.`;
+      actionNotes = input.notes ? `${prefix} Note: ${input.notes}` : prefix;
+    } else if (input.actionType === 'marked_discount') {
+      discountMeta = {
+        applied: false,
+        mode: 'record_only',
+        recordedAt: nowIso,
+        recordedBy: auth.userId,
+      };
+      const prefix = '[Recorded offline — catalog selling price unchanged]';
+      actionNotes = input.notes ? `${prefix} ${input.notes}` : prefix;
+    }
+
     await insertAlertAction(tx, {
       id: crypto.randomUUID(),
       alertId: existing.id,
       actedBy: auth.userId,
       actionType: input.actionType,
-      notes: input.notes,
+      notes: actionNotes ? actionNotes.slice(0, 500) : null,
       createdAt: nowIso,
     });
 
     if (input.actionType === 'acknowledged' || input.actionType === 'snoozed') {
       await updateAlertStatus(tx, auth.storeId, existing.id, 'acknowledged', null);
+    } else if (input.actionType === 'marked_discount') {
+      const nextStatus = input.applyDiscount && !input.resolveAlert ? 'acknowledged' : 'resolved';
+      const nextResolvedAt = nextStatus === 'resolved' ? nowIso : null;
+      const nextSnapshot = {
+        ...(existing.metricsSnapshot || {}),
+        sellingPricePaise: updatedProduct
+          ? updatedProduct.sellingPricePaise
+          : existing.metricsSnapshot?.sellingPricePaise,
+        discountApplied: discountMeta,
+        autoResolved: false,
+        resolvedReason: nextStatus === 'resolved' ? 'manual_action' : null,
+        resolvedByAction: nextStatus === 'resolved' ? 'marked_discount' : null,
+      };
+      await updateAlertStatusAndSnapshot(
+        tx,
+        auth.storeId,
+        existing.id,
+        nextStatus,
+        nextResolvedAt,
+        nextSnapshot
+      );
     } else if (
-      input.actionType === 'marked_discount' ||
       input.actionType === 'created_purchase_order' ||
       input.actionType === 'wrote_off_expired'
     ) {
@@ -122,7 +260,11 @@ export async function recordAlertAction(db, auth, alertId, input) {
     }
 
     await tx.commit();
-    return getAlertDetailOrThrow(db, auth.storeId, existing.id);
+    const detail = await getAlertDetailOrThrow(db, auth.storeId, existing.id);
+    return {
+      ...detail,
+      ...(updatedProduct ? { product: updatedProduct } : {}),
+    };
   } catch (error) {
     await tx.rollback();
     throw error;

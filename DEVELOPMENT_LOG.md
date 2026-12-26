@@ -4,6 +4,24 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Local V1 QA Fix: Expiry Clearance Discount Workflow (`0.9.2`)
+
+**Root cause confirmed:**
+- Clicking **Mark Discounted** in `AlertsPage.jsx` only logged an `alert_actions` row (`marked_discount`) and marked the alert `resolved` — it **never** updated `products.selling_price_paise`. Consequently, Products, POS checkout, Expiry Intelligence (`maxDiscountPctWithoutLoss`), and future Sales Analytics all remained on the old price (e.g., `₹30.00`).
+
+**Fix (atomic, zero schema migration):**
+- Extended `POST /api/alerts/:id/actions` (`alertValidator.js`, `alertService.js`) to accept explicit `applyDiscount` (`true` = live catalog update vs. `false` = offline audit-only), `discountPercent` or `discountedPricePaise`, `allowBelowCost`, and `resolveAlert` (`true` → `resolved`, `false` → `acknowledged`).
+- Enforces `owner`/`manager` role (`403` for `cashier`), `expiry_risk` target check (`400`), active-product check, strict price reduction (`< current`), MRP ceiling, and batch cost-floor guard (`400 BELOW_COST_FLOOR` unless explicitly confirmed).
+- Updates `products.selling_price_paise`, `alert_actions` audit trail (`₹30.00 → ₹26.00`), and `alerts.metrics_snapshot_json.discountApplied` inside a single write transaction so Products, POS, Expiry Intelligence, and future Sales Analytics stay consistent immediately. Historical bills remain immutable.
+- Added `client/src/components/alerts/ApplyDiscountModal.jsx`, updated `AlertsPage.jsx` (`Apply / Record Discount` button + price-updated / offline-only badges), and refined `ExpiryIntelligencePage.jsx` (`At cost floor` label).
+- Added cross-module regression test in `server/test/intelligence.test.js`.
+
+**Actual verification results:**
+- `npm.cmd --prefix server run test`: **PASS** (`74/74`, `0` failed, 10 suites, `9349.0316ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `2530 modules`, `AlertsPage-B0uEK820.js 40.01 kB`, **0 warnings**, `17.52s`).
+
+---
+
 ## 2026-12-26 — Local V1 QA Audit: Smart Reorder Velocity & Expiry Horizon Selectors
 
 **Audit findings (no calculation defects found):**
