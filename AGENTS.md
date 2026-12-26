@@ -34,7 +34,7 @@ Follow these rules on **every** task in this repository.
 - **Test all changes:** Run relevant builds, server checks, and automated tests after modifying code.
   - Backend health check when touching `server/` (verify `/api/health` returns `200` and errors return expected JSON status).
   - Frontend build (`npm run build:client` / `npm.cmd --prefix client run build`) when touching `client/`.
-  - Unit/integration tests as they are introduced in Phase 1+.
+  - Unit/integration tests as they are introduced in Phase 2+.
 - **Report actual results:** Always record exact commands run, status codes, build outputs, and failures — never fabricate or skip reporting failed checks.
 
 ## 4. After Completing Every Phase or Milestone
@@ -46,3 +46,22 @@ Update the project memory and docs to match reality:
 4. `CHANGELOG.md` — record notable added/changed/fixed items under the version or `[Unreleased]`.
 5. `PROJECT_CONTEXT.md` — update only when architecture, dependencies, folder layout, DB schema, or commands change.
 6. Update relevant `docs/*.md` files if designs or contracts evolve.
+
+## 5. Mandatory Git Workflow
+
+Apply this workflow **automatically** after every successfully completed development phase or approved improvement. Do not ask the user to run Git commands manually when Antigravity can perform them.
+
+1. Run all relevant tests and builds for the changes.
+2. Update project documentation and memory files (Section 4).
+3. Inspect `git diff` and `git status`.
+4. Ensure no secrets, credentials, `.env` files, `node_modules/`, or generated build files (`dist/`, `build/`) are included.
+5. Stage **only** intended project changes.
+6. Create a meaningful Git commit describing the phase or improvement.
+7. Push the commit to `origin main`.
+8. Verify the push succeeded.
+9. Report the commit hash and push status in the final response.
+
+**Hard safety rules:**
+- **Never** commit or push failing, unverified, or incomplete work.
+- **Never** use force push (`--force` / `--force-with-lease`) or overwrite remote history.
+- If authentication fails, a merge conflict occurs, or an unexpected remote change is detected, **stop immediately and ask the user** how to proceed.

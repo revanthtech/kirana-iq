@@ -54,9 +54,24 @@ kiranaiq/
 │       ├── main.jsx
 │       ├── App.jsx                  # BrowserRouter wrapper
 │       ├── index.css                # Tailwind v4 import
-│       ├── routes/AppRoutes.jsx
-│       ├── components/layout/AppLayout.jsx
-│       ├── pages/HomePage.jsx       # Live /api/health card + planned pillar list
+│       ├── config/navigation.js     # Single source of truth for 11 sidebar routes
+│       ├── routes/AppRoutes.jsx     # Auth, dashboard, and placeholder module routes
+│       ├── components/
+│       │   ├── layout/AppLayout.jsx # Responsive SaaS sidebar drawer + topbar
+│       │   └── ui/
+│       │       ├── Card.jsx
+│       │       ├── EmptyState.jsx
+│       │       ├── Feedback.jsx     # LoadingState & ErrorBanner
+│       │       ├── PasswordInput.jsx
+│       │       └── StatusBadge.jsx
+│       ├── pages/
+│       │   ├── DashboardPage.jsx    # Welcome, quick actions, honest empty states, live /api/health
+│       │   ├── ModulePlaceholderPage.jsx # Reusable placeholder for planned modules
+│       │   ├── HomePage.jsx         # Phase 0 page (retained, superseded by DashboardPage)
+│       │   └── auth/
+│       │       ├── AuthLayout.jsx
+│       │       ├── LoginPage.jsx
+│       │       └── RegisterPage.jsx
 │       └── services/apiClient.js    # fetchApiHealth()
 ├── server/
 │   ├── package.json                 # type: module; dev uses node --watch
@@ -141,10 +156,10 @@ Run from repository root (`c:\Users\revan\OneDrive\Desktop\kiranaiq`):
 
 See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 0:** Project foundation, docs, health API, React shell *(Complete)*
-- **Phase 1:** DB migrations, Turso/libSQL wiring, auth basics, store/user/product/supplier CRUD, seed script *(Next)*
-- **Phase 2:** Batch inventory, purchase receiving, `stock_movements` audit ledger
-- **Phase 3:** Billing (POS) & transactional FEFO batch deduction
-- **Phase 4:** Stockout logging, velocity/expiry/reorder intelligence engine, alerts & alert actions
-- **Phase 5:** Recharts dashboards, analytics, browser camera barcode scanning
+- **Phase 1:** Application UI & UX — Login/Register UI, 11-item SaaS sidebar, honest Dashboard, placeholder routes *(Complete)*
+- **Phase 2:** DB migrations, Turso/libSQL wiring, auth basics, store/user/product/supplier CRUD, seed script *(Next)*
+- **Phase 3:** Batch inventory, purchase receiving, `stock_movements` audit ledger
+- **Phase 4:** Billing (POS) & transactional FEFO batch deduction
+- **Phase 5:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine, camera barcode scanning
 - **Phase 6:** Gemini AI grounded explanations & briefings
 - **Phase 7:** Comprehensive testing, security hardening, Render + Turso deployment

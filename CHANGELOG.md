@@ -6,7 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 1: Turso/libSQL migrations, single-store seed, auth basics, and product/supplier CRUD.
+- Phase 2: Turso/libSQL migrations, single-store seed, real backend auth, and product/supplier CRUD.
+
+## [0.2.0] - 2026-12-26
+
+### Added (Phase 1 — Application UI and User Experience)
+- **Navigation & layout:** Responsive light-theme retail SaaS shell with 11-item sidebar (`Dashboard`, `Products`, `Inventory`, `Billing (POS)`, `Suppliers`, `Purchases`, `Expiry Intelligence`, `Sales Analytics`, `AI Assistant`, `Alerts`, `Settings`), tablet/mobile slide-over drawer, sticky top bar with current date, and live API status badge.
+- **Auth UI preview:** Split-panel `LoginPage` and `RegisterPage` with password visibility toggles, client-side validation, and explicit notice that backend auth is pending database configuration.
+- **Dashboard:** Welcome header, store placeholder, honest `—` summary slots, quick navigation grid, honest empty states for Inventory Health, Expiry Alerts, Fast-Moving, Slow-Moving, Stockout Alerts, and Recent Activity, plus live `/api/health` check.
+- **Reusable UI components:** `Card`, `EmptyState`, `StatusBadge`, `LoadingState`/`ErrorBanner`, and `PasswordInput`.
+- **Placeholder pages:** Reusable `ModulePlaceholderPage` for all 10 future modules without premature business logic.
+
+### Verified
+- `npm.cmd --prefix client run build`: PASS (`vite v6.4.6`, `1655` modules, `5.74s`).
+- `GET /api/health` returned HTTP `200`; `GET /api/unknown` returned HTTP `404` (in-process Node `fetch`).
+- All 11 unique sidebar route paths confirmed in `client/src/config/navigation.js`.
 
 ## [0.1.0] - 2026-12-26
 

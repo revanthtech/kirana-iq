@@ -22,7 +22,23 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 
 ---
 
-## Phase 1 — Core Data & Auth Foundation (`Pending`)
+## Phase 1 — Application UI & User Experience (`Complete`)
+
+- [x] Read project memory files and inspect existing `client/` and `server/` code
+- [x] Create centralized 11-item navigation config (`client/src/config/navigation.js`)
+- [x] Create reusable UI primitives (`Card`, `EmptyState`, `StatusBadge`, `Feedback`, `PasswordInput`)
+- [x] Upgrade `AppLayout.jsx` with responsive desktop sidebar, tablet/mobile drawer, topbar, and live API badge
+- [x] Create `LoginPage.jsx` and `RegisterPage.jsx` with validation, password visibility toggle, and honest pending-auth notice
+- [x] Create `DashboardPage.jsx` with welcome header, date, store placeholder, quick actions, honest empty states, and live `/api/health` card
+- [x] Create `ModulePlaceholderPage.jsx` for all 10 planned modules
+- [x] Wire all routes in `AppRoutes.jsx` (`/login`, `/register`, `/`, `/dashboard`, and 10 module routes)
+- [x] Verify Vite production build (`5.74s`), Express `/api/health` (`200`), `/api/unknown` (`404`), and route definitions
+- [x] Update project memory files and `README.md`
+- [ ] Manual browser check of responsive layouts (`1280px`, `768px`, `390px`) and drawer interaction
+
+---
+
+## Phase 2 — Core Data, Auth & Master Data (`Pending`)
 
 - [ ] Configure local libSQL dev database (`file:./local.db`) and/or Turso credentials in `server/.env`
 - [ ] Create SQL schema migrations for all 13 tables & planned indexes (`PRAGMA foreign_keys = ON`)

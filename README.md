@@ -4,9 +4,18 @@
 
 ## Status
 
-**Current Phase:** Phase 0 — Project Foundation (monorepo scaffolding, documentation, basic frontend shell, and Express health endpoint).
+**Current Phase:** Phase 1 — Application UI & User Experience (**Complete**)
 
-Business logic (billing, inventory calculations, expiry alerts, barcode scanning, and Gemini AI integration) is intentionally **not** implemented yet and will be delivered incrementally in subsequent phases.
+Implemented so far:
+- Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files (`PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`).
+- Modular Express 5 API with `GET /api/health` and JSON `404`/error handling.
+- Commercial-style, responsive light-theme React SaaS interface featuring:
+  - Login and Registration UI preview pages (validation & password visibility toggle; backend auth pending).
+  - 11-item sidebar navigation (fixed on laptop, slide-over drawer on tablet/mobile).
+  - Dashboard with honest empty states (no fabricated metrics) and live `/api/health` status check.
+  - Clearly labelled placeholder pages for planned modules.
+
+Database persistence, authentication, billing, inventory transactions, expiry calculations, barcode scanning, and Gemini AI integration are intentionally **not** implemented yet.
 
 ## Technology Stack
 

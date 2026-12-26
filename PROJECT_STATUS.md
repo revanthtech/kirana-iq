@@ -1,70 +1,64 @@
 # KiranaIQ — Project Status
 
 **Last updated:** 2026-12-26
-**Current version:** `0.1.0`
-**Current phase:** Phase 0 — Project Foundation (**Complete, reviewed**)
-**Next phase:** Phase 1 — Core Data & Auth Foundation (**Not started — awaiting go-ahead**)
+**Current version:** `0.2.0`
+**Current phase:** Phase 1 — Application UI and User Experience (**Complete**)
+**Next phase:** Phase 2 — Database, Auth & Core Master Data (**Not started — awaiting review**)
 
 ## 1. Executive Summary
 
-The monorepo foundation, architecture/database/roadmap documentation, modular Express API shell with `/api/health`, React/Vite/Tailwind CSS frontend shell, and permanent project memory system are in place and verified. No database tables, authentication, billing, inventory math, barcode scanning, or AI integrations exist yet.
+The commercial retail SaaS UI shell is now complete, including responsive laptop/tablet sidebar navigation (all 11 requested modules), Login and Registration UI pages with validation and password visibility toggles, a modern supermarket Dashboard using honest empty states (zero invented metrics), reusable placeholder pages for future modules, and a live `/api/health` connection check. The Express backend remains intact and unchanged.
 
 ## 2. Implemented Features
 
-- **Monorepo & configs:** `package.json` convenience scripts, `.gitignore`, `.env.example`, `README.md`.
-- **Documentation (`docs/`):** `PROJECT_PLAN.md`, `SYSTEM_ARCHITECTURE.md`, `DATABASE_DESIGN.md` (13 entities + ER diagram), `FEATURE_ROADMAP.md`, `TESTING_STRATEGY.md`, `DEMO_DATA_PLAN.md`.
-- **Project memory system (root):** `PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`.
-- **Backend (`server/`):**
-  - Modular Express 5 app factory (`src/app.js`) and server entrypoint (`src/server.js`).
-  - Centralized env config (`src/config/env.js`) and lazy `@libsql/client` helper (`src/config/db.js`).
-  - `GET /` API info endpoint and `GET /api/health` health-check endpoint.
-  - Consistent JSON `404` and centralized error middleware (`src/middleware/errorHandler.js`).
-  - Placeholder directories for `services/`, `repositories/`, `validators/`, and `db/`.
-- **Frontend (`client/`):**
-  - React 19 + Vite 6 + Tailwind CSS v4 + React Router v7 + Lucide React setup.
-  - Responsive laptop/tablet layout shell (`AppLayout.jsx`).
-  - `HomePage.jsx` displaying live `/api/health` status (with retry) and honest Phase 0 pillar cards.
-  - Dev proxy `/api → http://localhost:5000` in `vite.config.js`.
+### Phase 0 (Preserved)
+- Monorepo configs (`package.json`, `.gitignore`, `.env.example`, `README.md`) and 6 planning docs (`docs/*.md`).
+- Permanent root project memory system (`PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASK_TRACKER.md`, `AGENTS.md`, `CHANGELOG.md`).
+- Modular Express 5 backend (`server/`) with `GET /`, `GET /api/health`, lazy `@libsql/client` helper, JSON `404` & error middleware.
 
-## 3. Not Implemented Yet (Intentionally Deferred)
+### Phase 1 — Application UI & UX (New)
+- **Navigation config (`client/src/config/navigation.js`):** Single source of truth for all 11 sidebar items (`Dashboard`, `Products`, `Inventory`, `Billing (POS)`, `Suppliers`, `Purchases`, `Expiry Intelligence`, `Sales Analytics`, `AI Assistant`, `Alerts`, `Settings`).
+- **Reusable UI components (`client/src/components/ui/`):** `Card`, `EmptyState`, `StatusBadge`, `LoadingState`/`ErrorBanner` (`Feedback.jsx`), and `PasswordInput` (with eye/eye-off toggle).
+- **Responsive App Shell (`AppLayout.jsx`):** Fixed laptop sidebar, slide-over drawer with backdrop on tablet/mobile, sticky top bar with active page title, current date, live API status badge, and Account link.
+- **Auth UI preview (`LoginPage.jsx`, `RegisterPage.jsx`, `AuthLayout.jsx`):** Split-panel SaaS design, password visibility toggle, client-side validation (email format, min password length, confirm password match), responsive layout, and clear notice that backend authentication is pending database configuration.
+- **Dashboard (`DashboardPage.jsx`):** Welcome section, current date, store info placeholder (`Store profile not configured`), honest `—` summary slots, quick navigation cards, honest empty states for Inventory Health, Expiry Alerts, Fast-Moving Products, Slow-Moving Products, Stockout Alerts, and Recent Activity, plus live `/api/health` status card with retry.
+- **Placeholder routes (`ModulePlaceholderPage.jsx`):** Clean placeholder pages for all 10 future modules detailing planned scope without implementing business logic.
 
-- Turso/libSQL connection strings, SQL migrations, and seed data (Phase 1)
-- Authentication / password hashing / session or JWT handling (Phase 1)
-- Product, supplier, store, and user CRUD endpoints & UI (Phase 1)
-- Purchases, batch creation, and `stock_movements` ledger (Phase 2)
-- Billing (POS) cart and atomic FEFO batch deduction (Phase 3)
-- `stockout_events`, velocity, expiry risk, reorder engine, `alerts`, `alert_actions` (Phase 4)
-- Recharts analytics dashboards and camera barcode scanning (Phase 5)
-- Gemini API grounded explanations (Phase 6)
-- Automated unit/integration test suite and Render deployment (Phase 7)
+## 3. Not Implemented Yet (Pending Future Phases)
 
-## 4. Latest Verified Test Results (Phase 0)
+- Turso/libSQL database setup, migrations, and seed data
+- Real backend authentication (password hashing, sessions/JWT) — auth UI is validation preview only
+- Product, supplier, store, and user CRUD endpoints & forms
+- Barcode scanning
+- Inventory batches, purchases, and `stock_movements` transactions
+- Billing (POS) & FEFO deduction logic
+- Expiry risk, velocity, demand forecasting, stockout & alert engine
+- Gemini AI integration
+- Automated unit/integration/E2E browser tests and Render deployment
+
+## 4. Latest Verified Test Results (Phase 1)
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Backend dependency install (`server/`) | **PASS** | `89 packages` installed in `12s` |
-| Frontend dependency install (`client/`) | **PASS** | `124 packages` installed in `42s` |
-| `GET http://localhost:5000/api/health` | **PASS** | HTTP `200`, `{"status":"ok","service":"kirana-iq-api","environment":"development","databaseConfigured":false,...}` |
-| `GET http://localhost:5000/api/unknown` | **PASS** | HTTP `404` |
-| Frontend production build (`client/`) | **PASS** | `vite v6.4.6`, 1645 modules, `dist/assets/index-B_9oxvMF.css` (`12.10 kB`), `dist/assets/index-wOIrXfBL.js` (`279.97 kB`), built in `6.59s` |
-| Git hygiene (`git status -s`) | **PASS** | No `.env`, `node_modules/`, or `dist/` tracked |
-| Memory system review | **PASS** | All 6 root memory files created without modifying working app code |
+| Frontend production build (`npm.cmd --prefix client run build`) | **PASS** | `vite v6.4.6`, `1655 modules`, `dist/assets/index-C9eL6D_F.css` (`26.78 kB`), `dist/assets/index-BtsU66ON.js` (`316.05 kB`), built in `5.74s` |
+| Backend `GET /api/health` (Node in-process `createApp().listen(0, '127.0.0.1')`) | **PASS** | HTTP `200`, `{"status":"ok","service":"kirana-iq-api","environment":"development","databaseConfigured":false,...}` |
+| Backend `GET /api/unknown` | **PASS** | HTTP `404`, `{"error":{"code":"NOT_FOUND","message":"Route GET /api/unknown not found"}}` |
+| PowerShell `Start-Process` + `Invoke-RestMethod http://localhost:5000/api/health` | **FAIL (sandboxed probe)** | Timed out / `Unable to connect to the remote server` inside Windows PowerShell background probe; verified directly via Node `fetch` against `127.0.0.1` instead |
+| Navigation route config check (`Select-String` on `navigation.js`) | **PASS** | All 11 unique routes verified (`/`, `/products`, `/inventory`, `/billing`, `/suppliers`, `/purchases`, `/expiry-intelligence`, `/sales-analytics`, `/ai-assistant`, `/alerts`, `/settings`) |
+| Interactive visual/responsive browser check | **NOT RUN** | Headless/browser screenshot check not executed in this terminal session; responsive breakpoints (`sm:`, `md:`, `lg:`, `xl:`) and mobile drawer implemented with Tailwind CSS |
 
 ## 5. Known / Unresolved Issues
 
 | Issue | Impact | Recommended Action |
 | --- | --- | --- |
-| Windows PowerShell blocks `npm.ps1` (`PSSecurityException`) | Low (local dev ergonomics) | Use `npm.cmd` on Windows PowerShell or adjust user execution policy |
-| `recharts@2.15.4` deprecation warning (1.x/2.x inactive) | Low (no charts built yet) | Evaluate upgrading to Recharts v3 before Phase 5 |
-| `node-domexception@1.0.0` deprecation warning (transitive in `server/`) | None / cosmetic | Monitor upstream package updates |
-| `TURSO_DATABASE_URL` & `TURSO_AUTH_TOKEN` not configured | Expected in Phase 0 | Configure local `file:./local.db` or Turso DB at start of Phase 1 |
-| Automated test suite not added yet | Expected in Phase 0 | Add `node --test` (+ Supertest) starting in Phase 1 |
+| Backend auth & DB not connected yet | Expected in Phase 1 | Implement in Phase 2 when `TURSO_DATABASE_URL` / local libSQL DB is configured |
+| `client/src/pages/HomePage.jsx` is unused | Low (dead Phase 0 file retained) | Safe to remove in a future cleanup or leave as reference |
+| Windows PowerShell blocks `npm.ps1` (`PSSecurityException`) | Low (local dev ergonomics) | Use `npm.cmd` on Windows PowerShell |
+| `recharts@2.15.4` deprecation warning | Low (no charts built yet) | Upgrade to Recharts v3 before building analytics charts |
+| `node-domexception@1.0.0` transitive deprecation warning | None / cosmetic | Monitor upstream dependency |
+| Browser-level E2E/responsive visual test not yet automated | Low | Verify visually at `1280px`, `768px`, and `390px` when running `npm.cmd run dev:client` |
 
-## 6. Recommended Next Phase (Phase 1)
+## 6. Next Phase
 
-**Phase 1 — Core Data & Auth Foundation:**
-1. Add idempotent libSQL migration runner creating the 13 tables & indexes from `docs/DATABASE_DESIGN.md` with `PRAGMA foreign_keys = ON`.
-2. Add single-store bootstrap seed script (`STORE-001` + initial owner user, no hardcoded secrets).
-3. Implement minimal auth (password hashing + session/JWT middleware).
-4. Implement validated CRUD APIs + repository/service layers + basic UI for `products` and `suppliers`.
-5. Add automated unit/integration tests for database constraints and CRUD endpoints.
+**Phase 2 — Core Data & Auth Foundation:**
+Set up Turso/libSQL migrations for the 13 documented tables, single-store seed script, real backend authentication (replacing the UI-only notice on Login/Register), and `products` + `suppliers` CRUD APIs and UI.
