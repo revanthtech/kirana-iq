@@ -295,7 +295,7 @@ export function getAiStatus(config = env) {
   return {
     configured,
     mode: configured ? 'gemini' : 'deterministic_fallback',
-    model: config.geminiModel || 'gemini-2.5-flash',
+    model: config.geminiModel || 'gemini-3.8-flash',
     readOnly: true,
   };
 }
@@ -377,6 +377,22 @@ export async function askBusinessAssistant(
         buildDeterministicFallbackAnswer(input.question, ctx),
         'deterministic_fallback',
         'Gemini API quota or rate limit exceeded; returned deterministic summary instead.'
+      );
+    }
+
+    if (response.status === 404) {
+      return finalize(
+        buildDeterministicFallbackAnswer(input.question, ctx),
+        'deterministic_fallback',
+        `Gemini model "${model}" returned status 404 (unsupported or retired model). Update GEMINI_MODEL on the server; returned deterministic summary instead.`
+      );
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      return finalize(
+        buildDeterministicFallbackAnswer(input.question, ctx),
+        'deterministic_fallback',
+        `Gemini API authentication failed (status ${response.status}). Check GEMINI_API_KEY configuration; returned deterministic summary instead.`
       );
     }
 

@@ -49,6 +49,18 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
       if (nextGeminiBehavior === 'server_500') {
         return new Response('boom', { status: 500 });
       }
+      if (nextGeminiBehavior === 'model_404') {
+        return new Response(JSON.stringify({ error: { message: 'Model not found' } }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (nextGeminiBehavior === 'auth_403') {
+        return new Response(JSON.stringify({ error: { message: 'API key invalid' } }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       if (nextGeminiBehavior === 'oversized') {
         return new Response(
           JSON.stringify({
@@ -80,7 +92,7 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
       aiRouteOptions: {
         askRateLimiter: createRateLimiter({
           windowMs: 60_000,
-          maxAttempts: 12,
+          maxAttempts: 14,
           keyGenerator: (req) => `ai-test:${req.auth?.userId || req.ip}`,
         }),
         aiServiceOptions: {
@@ -88,7 +100,7 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
           get apiKey() {
             return nextGeminiBehavior === 'missing_key' ? '' : 'TEST-FAKE-GEMINI-KEY';
           },
-          model: 'gemini-2.5-flash',
+          model: 'gemini-3.8-flash',
           timeoutMs: 5000,
         },
       },
@@ -300,8 +312,8 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
     assert.equal(bigRes.answer.length, MAX_AI_RESPONSE_CHARS);
   });
 
-  it('enforces graceful fallback on timeout, quota 429, and upstream 500 errors', async () => {
-    for (const behavior of ['timeout', 'quota_429', 'server_500']) {
+  it('enforces graceful fallback on timeout, quota 429, model 404, auth 403, and upstream 500 errors', async () => {
+    for (const behavior of ['timeout', 'quota_429', 'model_404', 'auth_403', 'server_500']) {
       nextGeminiBehavior = behavior;
       const res = await fetch(`${baseUrl}/api/ai/ask`, {
         method: 'POST',
@@ -312,6 +324,12 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
       const body = await res.json();
       assert.equal(body.mode, 'deterministic_fallback');
       assert.ok(body.fallbackReason);
+      if (behavior === 'model_404') {
+        assert.match(body.fallbackReason, /unsupported or retired model/i);
+      }
+      if (behavior === 'auth_403') {
+        assert.match(body.fallbackReason, /GEMINI_API_KEY/i);
+      }
     }
   });
 
@@ -350,7 +368,7 @@ describe('KiranaIQ Phase 8 AI Business Assistant & Security Hardening', () => {
     nextGeminiBehavior = 'missing_key';
     let got429 = false;
     let retryAfter = null;
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       const res = await fetch(`${baseUrl}/api/ai/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: storeBCookie },
