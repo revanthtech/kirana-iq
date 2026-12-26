@@ -72,3 +72,8 @@ Total across all 6 suites (`npm.cmd --prefix server run test`): **`41/41 PASS`**
 
 Total across all 7 suites (`npm.cmd --prefix server run test`): **`47/47 PASS`**:
 - `server/test/sales.test.js` (6 tests) — unauth `401`, cashier POS catalog barcode lookup excluding expired stock, single-product FEFO split across multiple batches (ignoring expired batches and spoofed client prices), multi-product decimal sale with unique bill numbers and discount math, invalid payment / archived product / insufficient stock full atomic rollback, concurrent 4×3-unit checkout oversell protection against 5-unit batch with zero ledger drift, and sales history search/detail cross-store isolation.
+
+## 8. Phase 6 Intelligence, Capital-at-Risk, Stockouts & Alerts Test Suite
+
+Total across all 8 suites (`npm.cmd --prefix server run test`): **`51/51 PASS`**:
+- `server/test/intelligence.test.js` (4 tests) — deterministic unit math for Capital-at-Risk (`projectedUnsoldQty * unitCostPaise`), cost-floor discount guidance (`maxDiscountPctWithoutLoss`), expired & overstock valuation, missed-demand-aware reorder quantities; stockout separation from `sales`/`sale_items` + validation; idempotent alert refresh & cashier `403` + expiry ranking order; transactional alert action status transitions + cross-store isolation (`404`).

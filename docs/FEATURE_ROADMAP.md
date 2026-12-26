@@ -1,6 +1,6 @@
 # KiranaIQ — Feature Roadmap
 
-> **Current status:** Phase 5 (Billing / POS & FEFO Deduction) **Complete**. Phases 6–8 below are pending.
+> **Current status:** Phase 6 (Stockouts, Alerts & Intelligence Engine + Capital-at-Risk) **Complete**. Phases 7–8 below are pending.
 
 ## Phase 0 — Project Foundation (`Complete`)
 - Monorepo scaffold (`client/`, `server/`, `docs/`), root scripts, `.env.example`, `.gitignore`.
@@ -34,10 +34,11 @@
 - Transactional FEFO (First-Expired, First-Out) batch deduction with optimistic CAS oversell protection, unique `BILL-YYYYMMDD-<6HEX>` numbers, linked `sale_items`, and `sale_deduction` `stock_movements`.
 - Paginated sales history and printable customer receipts (`@media print`).
 
-## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Pending`)
-- Quick stockout/missed-demand logging (`stockout_events`) distinct from sales.
-- Backend services computing daily/weekly sales velocity, days-of-stock remaining, expiry risk scores, and reorder recommendations factoring lead time and missed demand.
-- Persistent `alerts` and shopkeeper `alert_actions` tracking.
+## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Complete`)
+- Separate `stockout_events` missed-demand logging (`customer_request`, `shelf_empty`, `partial_fulfillment`).
+- Deterministic backend services computing daily sales velocity, days-of-stock remaining, expiry risk scores, overstock exposure, and reorder recommendations factoring lead time and missed demand.
+- **Signature enhancement:** *Capital-at-Risk Action Quantification & Cost-Floor Discount Guidance* — ranks expiry risks by estimated ₹ purchase cost at risk and shows maximum loss-free discount %.
+- Persistent idempotent `alerts` and `alert_actions` workflow + React `AlertsPage` and `ExpiryIntelligencePage`.
 
 ## Phase 7 — Dashboards, Trends & Barcode Scanning (`Pending`)
 - Executive dashboard with real semantic status indicators (upgrade Recharts v2 → v3).

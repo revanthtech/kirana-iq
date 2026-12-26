@@ -6,7 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Planned
-- Phase 6: Stockouts (`stockout_events`), sales velocity, expiry risk scoring, reorder recommendations, and alerts.
+- Phase 7: Recharts executive dashboards, sales trend visualizations, and camera barcode scanning.
+
+## [0.7.0] - 2026-12-26
+
+### Added (Phase 6 — Stockouts, Alerts & Intelligence Engine + Capital-at-Risk)
+- **Signature enhancement (Capital-at-Risk & Cost-Floor Discount Guidance):** Quantifies projected unsold expiry risk (`projectedUnsoldQty * unitCostPaise`), expired loss exposure, and cash trapped in overstock in integer paise, plus calculates maximum loss-free clearance discount % relative to each batch's purchase cost floor.
+- **Stockouts API (`/api/stockouts`):** Log and list `customer_request`, `shelf_empty`, and `partial_fulfillment` events strictly separate from `sales`/`sale_items`.
+- **Intelligence & Alerts API (`/api/intelligence`, `/api/alerts`):** Deterministic velocity/coverage/expiry/overstock/reorder computation, idempotent transactional alert refresh (`owner`/`manager`), alert action workflow (`acknowledged`, `marked_discount`, `created_purchase_order`, `wrote_off_expired`, `dismissed`), and cross-store isolation.
+- **Frontend:** `AlertsPage` (`Action Alerts` + `Missed Demand` tabs), `LogStockoutModal`, and `ExpiryIntelligencePage` (ranked by ₹ Capital at Risk).
+- **Tests:** Added `server/test/intelligence.test.js` (4 tests) — total **`51/51 PASS`**.
+- **Schema:** Zero new migrations required (`001`–`003` untouched).
 
 ## [0.6.0] - 2026-12-26
 

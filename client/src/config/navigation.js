@@ -106,8 +106,8 @@ export const NAV_ITEMS = [
     to: '/expiry-intelligence',
     icon: CalendarClock,
     section: 'Intelligence',
-    implemented: false,
-    plannedPhase: 'Phase 5',
+    implemented: true,
+    plannedPhase: 'Phase 6',
     description: 'Spot perishable batches at risk of expiring before they sell at current velocity.',
     plannedFeatures: [
       'Expiry risk ranking combining remaining batch quantity and sales velocity',
@@ -122,7 +122,7 @@ export const NAV_ITEMS = [
     icon: TrendingUp,
     section: 'Intelligence',
     implemented: false,
-    plannedPhase: 'Phase 5',
+    plannedPhase: 'Phase 7',
     description: 'Understand fast-moving, slow-moving, and missed-demand trends across your store.',
     plannedFeatures: [
       'Daily and weekly sales velocity per SKU',
@@ -137,7 +137,7 @@ export const NAV_ITEMS = [
     icon: Sparkles,
     section: 'Intelligence',
     implemented: false,
-    plannedPhase: 'Phase 6',
+    plannedPhase: 'Phase 8',
     description: 'Ask plain-language questions and receive explanations grounded in verified store metrics.',
     plannedFeatures: [
       'Gemini API explanations grounded strictly in backend metrics_snapshot_json',
@@ -151,8 +151,8 @@ export const NAV_ITEMS = [
     to: '/alerts',
     icon: Bell,
     section: 'Intelligence',
-    implemented: false,
-    plannedPhase: 'Phase 5',
+    implemented: true,
+    plannedPhase: 'Phase 6',
     description: 'Review prioritized expiry, low-stock, stockout-risk, and reorder alerts with action history.',
     plannedFeatures: [
       'Severity-ranked alert inbox (critical, high, medium, low)',

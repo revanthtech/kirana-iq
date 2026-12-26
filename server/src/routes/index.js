@@ -6,6 +6,9 @@ import supplierRoutes from './supplierRoutes.js';
 import purchaseRoutes from './purchaseRoutes.js';
 import inventoryRoutes from './inventoryRoutes.js';
 import saleRoutes from './saleRoutes.js';
+import stockoutRoutes from './stockoutRoutes.js';
+import alertRoutes from './alertRoutes.js';
+import intelligenceRoutes from './intelligenceRoutes.js';
 
 export function createApiRoutes({ authRouteOptions } = {}) {
   const router = Router();
@@ -17,6 +20,9 @@ export function createApiRoutes({ authRouteOptions } = {}) {
   router.use('/purchases', purchaseRoutes);
   router.use('/inventory', inventoryRoutes);
   router.use('/sales', saleRoutes);
+  router.use('/stockouts', stockoutRoutes);
+  router.use('/alerts', alertRoutes);
+  router.use('/intelligence', intelligenceRoutes);
 
   return router;
 }

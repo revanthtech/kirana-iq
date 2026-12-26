@@ -4,6 +4,28 @@ Chronological record of phases, decisions, verification runs, and milestone revi
 
 ---
 
+## 2026-12-26 — Phase 6: Stockouts, Alerts & Intelligence Engine (+ Capital-at-Risk)
+
+**Innovation decision:** After evaluating 3 candidate opportunities against actual schema/data, selected **Capital-at-Risk Action Quantification & Cost-Floor Discount Guidance** (zero new tables/migrations) as the single Phase 6 signature enhancement. Clearly treated as a promising innovation hypothesis pending real-world shopkeeper validation.
+
+**Key changes:**
+- **Database:** Reused existing `stockout_events`, `alerts`, and `alert_actions` tables; zero new migrations (`001`–`003` untouched).
+- **Backend (`/api/stockouts`, `/api/alerts`, `/api/intelligence`):**
+  - Repositories: `stockoutRepository.js`, `alertRepository.js`, `intelligenceQueryRepository.js`.
+  - Validators: `stockoutValidator.js`, `alertValidator.js`.
+  - Services: `stockoutService.js`, `intelligenceService.js` (deterministic velocity, coverage, expiry risk `capitalAtRiskPaise`, `maxDiscountPctWithoutLoss`, overstock value, missed-demand-aware reorder qty, idempotent alert refresh), `alertService.js` (transactional action history & status transitions).
+  - Controllers & Routes mounted under `/api/stockouts`, `/api/alerts`, `/api/intelligence`.
+- **Frontend (`client/src/`):** Extended `apiClient.js`; created `LogStockoutModal.jsx`, `AlertsPage.jsx` (`Action Alerts` + `Missed Demand` tabs), and `ExpiryIntelligencePage.jsx` (ranked by ₹ Capital at Risk); wired in `AppRoutes.jsx` and `navigation.js`.
+- **Tests:** Added `server/test/intelligence.test.js` (4 tests).
+
+**Actual verification results:**
+- `npm.cmd --prefix server run db:migrate`: **PASS** (`Applied: 0 | Skipped: 3`).
+- `npm.cmd --prefix server run test`: **PASS** (`51/51`, `0` failed, `12674.9429ms`).
+- `npm.cmd --prefix client run build`: **PASS** (`vite v6.4.6`, `1674 modules`, `index-BqwLQr0p.css 35.54 kB`, `index-BPnbewGg.js 464.76 kB`, `12.45s`).
+- Live `GET /api/health` → **HTTP 200** (`databaseStatus: "connected"`, `databaseMode: "local"`); unauth `/api/alerts`, `/api/stockouts`, `/api/intelligence/expiry` → **HTTP 401**.
+
+---
+
 ## 2026-12-26 — Phase 5: Billing / Point of Sale (POS) & FEFO Stock Deduction
 
 **Goal:** Build a responsive supermarket POS checkout and sales history module with strict atomic FEFO (First Expiry, First Out) batch deduction, concurrent oversell protection, server-authoritative pricing/totals, keyboard-wedge USB barcode scanner support, and printable customer receipts — without starting analytics charts, expiry forecasting, stockouts, alerts, or Gemini AI.

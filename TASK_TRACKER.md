@@ -78,12 +78,17 @@ Status legend: `[x]` Done · `[ ]` Pending · `[~]` In Progress · `[!]` Blocked
 - [x] Update all project docs & memory files
 - [ ] Manual browser check of POS checkout, scanner Enter-key flow, and print receipt preview
 
-## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Pending`)
+## Phase 6 — Stockouts, Alerts & Intelligence Engine (`Complete`)
 
-- [ ] Implement `stockout_events` logging strictly separate from `sales`
-- [ ] Build backend services for sales velocity, days-of-stock remaining, expiry risk, reorder suggestions
-- [ ] Generate persistent `alerts` with `metrics_snapshot_json`, `recommended_action`, and `explanation`
-- [ ] Implement `alert_actions` tracking and UI workflow
+- [x] Complete Innovation & Market-Gap Discovery Report — selected **Capital-at-Risk Action Quantification & Cost-Floor Discount Guidance** (zero new tables/migrations)
+- [x] Create repositories (`stockoutRepository.js`, `alertRepository.js`, `intelligenceQueryRepository.js`)
+- [x] Create validators (`stockoutValidator.js`, `alertValidator.js`)
+- [x] Create deterministic `intelligenceService.js` (daily velocity, days-of-stock, expiry risk `capitalAtRiskPaise`, `maxDiscountPctWithoutLoss`, overstock cash trapped, missed-demand-aware reorder qty, idempotent alert refresh)
+- [x] Create `stockoutService.js` (strictly separate from `sales`), `alertService.js` (transactional action history & status transitions), controllers & routes (`/api/stockouts`, `/api/alerts`, `/api/intelligence`)
+- [x] Build `AlertsPage.jsx` (`Action Alerts` + `Missed Demand` tabs), `LogStockoutModal.jsx`, and `ExpiryIntelligencePage.jsx`
+- [x] Add `server/test/intelligence.test.js` (4 tests) — total **`51/51 PASS`**
+- [x] Update all docs & memory files (including innovation rationale & limitations)
+- [ ] Manual browser check of Alerts refresh, alert actions, stockout logging, and Expiry Intelligence table
 
 ## Phase 7 — Dashboards, Trends & Barcode Scanning (`Pending`)
 

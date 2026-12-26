@@ -189,3 +189,41 @@ export function fetchSales(params = {}) {
 export function fetchSaleById(id) {
   return apiRequest(`/sales/${encodeURIComponent(id)}`);
 }
+
+// Stockouts (Missed Demand)
+export function fetchStockouts(params = {}) {
+  return apiRequest(`/stockouts${buildQueryString(params)}`);
+}
+
+export function createStockout(payload) {
+  return apiRequest('/stockouts', { method: 'POST', body: payload });
+}
+
+// Alerts & Actions
+export function fetchAlerts(params = {}) {
+  return apiRequest(`/alerts${buildQueryString(params)}`);
+}
+
+export function fetchAlertById(id) {
+  return apiRequest(`/alerts/${encodeURIComponent(id)}`);
+}
+
+export function refreshAlerts(payload = {}) {
+  return apiRequest('/alerts/refresh', { method: 'POST', body: payload });
+}
+
+export function recordAlertAction(id, payload) {
+  return apiRequest(`/alerts/${encodeURIComponent(id)}/actions`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+// Intelligence
+export function fetchIntelligenceOverview(params = {}) {
+  return apiRequest(`/intelligence/overview${buildQueryString(params)}`);
+}
+
+export function fetchExpiryIntelligence(params = {}) {
+  return apiRequest(`/intelligence/expiry${buildQueryString(params)}`);
+}

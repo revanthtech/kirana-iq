@@ -56,13 +56,14 @@ kiranaiq/
 │       ├── index.css                # Tailwind v4 import
 │       ├── context/AuthContext.jsx  # Cookie session state (login/register/logout/me)
 │       ├── utils/currency.js        # INR formatting & paise conversion helpers
-│       ├── config/navigation.js     # 11 sidebar routes (Dashboard, Products, Suppliers, Inventory, Purchases, Billing live)
+│       ├── config/navigation.js     # 11 sidebar routes (Dashboard, Products, Suppliers, Inventory, Purchases, Billing, Expiry, Alerts live)
 │       ├── routes/AppRoutes.jsx     # ProtectedRoute, GuestOnlyRoute, module routes
 │       ├── components/
 │       │   ├── layout/AppLayout.jsx # Responsive SaaS sidebar drawer, live store/user/logout
 │       │   ├── products/ProductFormModal.jsx
 │       │   ├── suppliers/SupplierFormModal.jsx
 │       │   ├── purchases/PurchaseFormModal.jsx
+│       │   ├── alerts/LogStockoutModal.jsx
 │       │   ├── billing/
 │       │   │   ├── CartPanel.jsx
 │       │   │   ├── CheckoutModal.jsx
@@ -84,7 +85,9 @@ kiranaiq/
 │       │   ├── PurchasesPage.jsx    # Search/filter/history/detail/multi-line receiving UI
 │       │   ├── InventoryPage.jsx    # Stock & Batches + Movement Ledger tabs
 │       │   ├── BillingPage.jsx      # POS checkout (keyboard-wedge scanner) + Sales History tabs
-│       │   ├── ModulePlaceholderPage.jsx # Placeholder for Phase 6+ modules
+│       │   ├── AlertsPage.jsx       # Action Alerts (Capital-at-Risk) + Missed Demand tabs
+│       │   ├── ExpiryIntelligencePage.jsx # ₹ Capital-at-Risk ranked batches + cost-floor discount guidance
+│       │   ├── ModulePlaceholderPage.jsx # Placeholder for Phase 7+ modules
 │       │   ├── HomePage.jsx         # Phase 0 page (retained, unused)
 │       │   └── auth/
 │       │       ├── AuthLayout.jsx
@@ -100,13 +103,14 @@ kiranaiq/
 │   │   ├── suppliers.test.js        # 4 supplier CRUD, archive & isolation tests
 │   │   ├── purchases.test.js        # 6 atomic purchase receiving & isolation tests
 │   │   ├── inventory.test.js        # 6 batch inventory, CAS concurrency & ledger tests
-│   │   └── sales.test.js            # 6 POS checkout, FEFO splitting & oversell tests
+│   │   ├── sales.test.js            # 6 POS checkout, FEFO splitting & oversell tests
+│   │   └── intelligence.test.js     # 4 Capital-at-Risk, stockout, alerts & action tests
 │   └── src/
 │       ├── server.js                # Boots HTTP listener on env.port (default 5000)
 │       ├── app.js                   # Express app factory (CORS, JSON limit, Origin guard, routes)
 │       ├── config/env.js            # dotenv + local libSQL default + cookie/session settings
 │       ├── config/db.js             # createDbClient, getDbClient, enableForeignKeys, checkDatabaseHealth
-│       ├── routes/index.js          # Mounts /health, /auth, /products, /suppliers, /purchases, /inventory, /sales
+│       ├── routes/index.js          # Mounts /health, /auth, /products, /suppliers, /purchases, /inventory, /sales, /stockouts, /alerts, /intelligence
 │       ├── routes/healthRoutes.js
 │       ├── routes/authRoutes.js
 │       ├── routes/productRoutes.js
@@ -114,6 +118,9 @@ kiranaiq/
 │       ├── routes/purchaseRoutes.js
 │       ├── routes/inventoryRoutes.js
 │       ├── routes/saleRoutes.js
+│       ├── routes/stockoutRoutes.js
+│       ├── routes/alertRoutes.js
+│       ├── routes/intelligenceRoutes.js
 │       ├── controllers/healthController.js # Async DB-aware /api/health endpoint
 │       ├── controllers/authController.js
 │       ├── controllers/productController.js
@@ -121,6 +128,9 @@ kiranaiq/
 │       ├── controllers/purchaseController.js
 │       ├── controllers/inventoryController.js
 │       ├── controllers/saleController.js
+│       ├── controllers/stockoutController.js
+│       ├── controllers/alertController.js
+│       ├── controllers/intelligenceController.js
 │       ├── middleware/errorHandler.js # JSON 404 + centralized error handler (supports details)
 │       ├── middleware/authMiddleware.js # requireAuth & requireRole
 │       ├── middleware/originCheck.js # Exact Origin CSRF guard
@@ -131,7 +141,10 @@ kiranaiq/
 │       │   ├── supplierService.js
 │       │   ├── purchaseService.js
 │       │   ├── inventoryService.js
-│       │   └── saleService.js
+│       │   ├── saleService.js
+│       │   ├── stockoutService.js
+│       │   ├── intelligenceService.js
+│       │   └── alertService.js
 │       ├── repositories/
 │       │   ├── storeRepository.js
 │       │   ├── userRepository.js
@@ -141,14 +154,19 @@ kiranaiq/
 │       │   ├── purchaseRepository.js
 │       │   ├── batchRepository.js
 │       │   ├── stockMovementRepository.js
-│       │   └── saleRepository.js
+│       │   ├── saleRepository.js
+│       │   ├── stockoutRepository.js
+│       │   ├── alertRepository.js
+│       │   └── intelligenceQueryRepository.js
 │       ├── validators/
 │       │   ├── authValidator.js
 │       │   ├── productValidator.js
 │       │   ├── supplierValidator.js
 │       │   ├── purchaseValidator.js
 │       │   ├── inventoryValidator.js
-│       │   └── saleValidator.js
+│       │   ├── saleValidator.js
+│       │   ├── stockoutValidator.js
+│       │   └── alertValidator.js
 │       ├── utils/
 │       │   ├── AppError.js
 │       │   ├── password.js          # Async scrypt + timingSafeEqual (demo hash compatible)
@@ -239,6 +257,6 @@ See `docs/FEATURE_ROADMAP.md` for full details:
 - **Phase 3:** Real authentication (scrypt + revocable HttpOnly sessions + CSRF Origin guard + rate limiting) & store-scoped `products` / `suppliers` CRUD APIs and UI *(Complete)*
 - **Phase 4:** Batch inventory, purchase receiving, `stock_movements` audit ledger *(Complete)*
 - **Phase 5:** Billing (POS) & transactional FEFO batch deduction *(Complete)*
-- **Phase 6:** Stockout logging, expiry/velocity/analytics/alerts intelligence engine *(Next)*
-- **Phase 7:** Recharts dashboards, trends & camera barcode scanning
+- **Phase 6:** Stockout logging, expiry/velocity/reorder intelligence, Capital-at-Risk cost-floor guidance, alerts & actions *(Complete)*
+- **Phase 7:** Recharts dashboards, trends & camera barcode scanning *(Next)*
 - **Phase 8:** Gemini AI grounded explanations, hardening & Render + Turso deployment

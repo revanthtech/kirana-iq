@@ -4,7 +4,7 @@
 
 ## Status
 
-**Current Phase:** Phase 5 — Billing / Point of Sale (POS) (**Complete**)
+**Current Phase:** Phase 6 — Stockouts, Alerts & Intelligence Engine (**Complete**)
 
 Implemented so far:
 - Monorepo scaffold (`client/`, `server/`, `docs/`) and permanent project memory files.
@@ -13,8 +13,9 @@ Implemented so far:
 - Store-scoped `products` and `suppliers` CRUD, search, filters, pagination, and archive/restore APIs + React UI.
 - Atomic multi-item purchase receiving (`/api/purchases`), batch-level inventory summaries separating sellable vs. expired stock, opening stock, concurrent-safe adjustments/write-offs, and read-only `stock_movements` audit ledger (`/api/inventory`).
 - Working POS checkout & sales history (`/api/sales`, `/billing`) with keyboard-wedge USB barcode scanner input, strict FEFO batch deduction, oversell protection, cash/UPI/card payment, and printable customer receipts.
+- Missed-demand logging (`/api/stockouts`), deterministic intelligence engine (`/api/intelligence`) with **Capital-at-Risk & cost-floor discount guidance**, and persistent alerts/actions (`/api/alerts`, `/alerts`, `/expiry-intelligence`).
 
-Expiry risk forecasting, stockout detection, alerts, analytics charts, camera barcode scanning, and Gemini AI integration are **not** implemented yet.
+Recharts analytics dashboards, camera barcode scanning, Gemini AI integration, and Render deployment are **not** implemented yet.
 
 ## Technology Stack
 
